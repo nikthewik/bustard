@@ -1,0 +1,2 @@
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
+Cotral,https://www.cotralspa.it,it,20261201,20261231,test
