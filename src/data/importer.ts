@@ -11,7 +11,8 @@ export const DATA_BASE_URL: string = import.meta.env.VITE_GTFS_BASE_URL || `${im
 export const USING_SAMPLE_DATA = !import.meta.env.VITE_GTFS_BASE_URL
 
 const SUPPORTED_SCHEMA = 1
-const ROUTE_FETCH_CONCURRENCY = 6
+const ROUTE_FETCH_CONCURRENCY = 12
+const ROUTE_BATCH = 200
 
 async function getJson<T>(file: string): Promise<T> {
   const res = await fetch(new URL(file, new URL(DATA_BASE_URL, location.href)), { cache: 'no-cache' })
@@ -47,14 +48,9 @@ async function downloadAndImport(meta: MetaFile, onProgress?: ProgressFn): Promi
   const routes = decodeColumnar<Route>(routesT)
   const services = decodeColumnar<Service>(servicesT)
 
-  let done = 0
-  onProgress?.(0, routes.length)
-  const routeData = await mapLimit(routes, ROUTE_FETCH_CONCURRENCY, async (r): Promise<RouteData> => {
-    const file = await getJson<RouteFile>(`routes/${r.file}.json`)
-    onProgress?.(++done, routes.length)
-    return { route_id: r.id, patterns: file.patterns, trips: decodeColumnar<Trip>(file.trips) }
-  })
-
+  // Il feed reale ha ~4.500 linee (≈39 MB): scriviamo i file a blocchi invece di
+  // tenerli tutti in memoria. meta viene scritto per ultimo, quindi se lo scaricamento
+  // si interrompe al prossimo avvio data_version non combacia e si ricomincia.
   const tables = datasetTables()
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
@@ -62,9 +58,19 @@ async function downloadAndImport(meta: MetaFile, onProgress?: ProgressFn): Promi
     await db.routes.bulkPut(routes)
     await db.services.bulkPut(services)
     await db.stop_routes.bulkPut(Object.entries(stopRoutes).map(([stop_id, route_ids]) => ({ stop_id, route_ids })))
-    await db.route_data.bulkPut(routeData)
-    await db.meta.put({ key: 'dataset', ...meta })
   })
+
+  let done = 0
+  onProgress?.(0, routes.length)
+  for (let i = 0; i < routes.length; i += ROUTE_BATCH) {
+    const batch = await mapLimit(routes.slice(i, i + ROUTE_BATCH), ROUTE_FETCH_CONCURRENCY, async (r): Promise<RouteData> => {
+      const file = await getJson<RouteFile>(`routes/${r.file}.json`)
+      onProgress?.(++done, routes.length)
+      return { route_id: r.id, patterns: file.patterns, trips: decodeColumnar<Trip>(file.trips) }
+    })
+    await db.route_data.bulkPut(batch)
+  }
+  await db.meta.put({ key: 'dataset', ...meta })
 }
 
 /**
