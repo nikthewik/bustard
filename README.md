@@ -1,2 +1,32 @@
 # bustard
+
 React PWA for Cotral bus timetables: stop map, trip search and favorites, all offline with IndexedDB. GTFS data is fetched and processed by a Rust-powered GitHub Action.
+
+## App (PWA)
+
+Stack: Vite + React + TypeScript, `vite-plugin-pwa` (Workbox) per il service worker, Dexie per IndexedDB, Leaflet + OpenStreetMap per la mappa. Interfaccia in italiano.
+
+```bash
+npm install
+npm run dev        # sviluppo (service worker disattivato)
+npm run build      # build di produzione in dist/
+npm run preview    # serve dist/ su http://localhost:4173: qui la PWA è installabile e funziona offline
+```
+
+### Dati
+
+L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica in `pipeline/README.md`) e li salva in IndexedDB. A ogni avvio, e quando il dispositivo torna online, scarica `meta.json`; se `data_version` è cambiata riscarica tutto, altrimenti usa i dati locali.
+
+- Senza configurazione usa i **dati di esempio** in `public/sample-data/` (fermate e orari inventati, rigenerabili con `npm run sample-data`).
+- Per i dati reali: `VITE_GTFS_BASE_URL=https://raw.githubusercontent.com/nikthewik/bustard/data/ npm run build`
+
+### Struttura
+
+```
+src/
+  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), preferiti
+  pages/       MapPage (mappa fermate), SearchPage (cerca corsa), FavoritesPage, StopPage, TripPage
+  components/  StopPicker, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
+```
+
+Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`. Per GitHub Pages: `BASE_PATH=/bustard/ npm run build`.
