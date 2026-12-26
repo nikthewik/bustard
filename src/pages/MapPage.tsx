@@ -1,11 +1,16 @@
 import 'leaflet/dist/leaflet.css'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { divIcon, type Map as LeafletMap } from 'leaflet'
-import { useMemo, useState } from 'react'
-import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { IoLocate } from 'react-icons/io5'
+import { CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { Link, useSearchParams } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { RenameDialog } from '../components/RenameDialog'
+import { StopTitle } from '../components/StopTitle'
 import { db } from '../data/db'
+import { useNicknames } from '../data/favorites'
+import { stopLabel } from '../data/names'
 import type { Stop } from '../data/types'
 
 const LAZIO_CENTER: [number, number] = [41.9, 12.65]
@@ -38,7 +43,58 @@ function groupStops(stops: Stop[], map: LeafletMap, zoom: number): StopGroup[] {
 
 const groupIcon = (count: number) => divIcon({ className: 'stop-group', html: String(count), iconSize: [38, 38] })
 
-function StopsLayer({ stops }: { stops: Stop[] }) {
+const favoriteIcon = divIcon({
+  className: 'stop-favorite',
+  html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5l-5.9 3.3 1.3-6.7L2.5 9.5l6.6-.8z"/></svg>',
+  iconSize: [30, 30],
+})
+
+function StopPopup({ stop, nickname, onRename }: { stop: Stop; nickname?: string; onRename: (stop: Stop) => void }) {
+  return (
+    <Popup>
+      <div className="stop-popup">
+        <div className="stop-popup-head">
+          <StopTitle stop={stop} nickname={nickname} showCode />
+          <FavoriteButton kind="stop" refId={stop.id} label={stopLabel(stop)} onNamed={() => onRename(stop)} />
+        </div>
+        <Link to={`/fermata/${encodeURIComponent(stop.id)}`} className="button">
+          Prossime partenze
+        </Link>
+        <button type="button" className="button soft" onClick={() => onRename(stop)}>
+          {nickname ? 'Cambia nome' : 'Dai un nome'}
+        </button>
+      </div>
+    </Popup>
+  )
+}
+
+/** Fermate preferite: sempre visibili, anche quando le altre sono raggruppate */
+function FavoritesLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: Stop) => void }) {
+  const nicknames = useNicknames()
+  return stops.map((s) => (
+    <Marker key={s.id} position={[s.lat!, s.lon!]} icon={favoriteIcon} title={stopLabel(s, nicknames)} zIndexOffset={1000}>
+      {nicknames.has(s.id) && (
+        <Tooltip permanent direction="bottom" offset={[0, 14]} className="stop-name">
+          {nicknames.get(s.id)}
+        </Tooltip>
+      )}
+      <StopPopup stop={s} nickname={nicknames.get(s.id)} onRename={onRename} />
+    </Marker>
+  ))
+}
+
+/** Centra la mappa sulla fermata indicata da ?fermata=… */
+function FocusStop({ stop }: { stop: Stop }) {
+  const map = useMap()
+  useEffect(() => {
+    map.setView([stop.lat!, stop.lon!], 17)
+  }, [map, stop.lat, stop.lon])
+  return (
+    <CircleMarker center={[stop.lat!, stop.lon!]} radius={18} interactive={false} pathOptions={{ color: '#f5b700', weight: 5, fill: false }} />
+  )
+}
+
+function StopsLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: Stop) => void }) {
   const map = useMap()
   const [view, setView] = useState(() => ({ bounds: map.getBounds(), zoom: map.getZoom() }))
   const update = () => setView({ bounds: map.getBounds(), zoom: map.getZoom() })
@@ -63,18 +119,9 @@ function StopsLayer({ stops }: { stops: Stop[] }) {
       key={s.id}
       center={[s.lat!, s.lon!]}
       radius={7}
-      pathOptions={{ color: '#fff', weight: 2, fillColor: '#0b4f9c', fillOpacity: 1 }}
+      pathOptions={{ color: '#fff', weight: 2, fillColor: '#003c71', fillOpacity: 1 }}
     >
-      <Popup>
-        <div className="stop-popup">
-          <strong>{s.name}</strong>
-          {s.code && <small>Codice {s.code}</small>}
-          <div className="row">
-            <Link to={`/fermata/${encodeURIComponent(s.id)}`}>Prossime partenze →</Link>
-            <FavoriteButton kind="stop" refId={s.id} label={s.name} />
-          </div>
-        </div>
-      </Popup>
+      <StopPopup stop={s} onRename={onRename} />
     </CircleMarker>
   ))
 }
@@ -94,13 +141,20 @@ function LocateButton() {
         map.once('locationfound locationerror', () => setBusy(false))
       }}
     >
-      ◎
+      <IoLocate aria-hidden="true" />
     </button>
   )
 }
 
 export default function MapPage() {
+  const [params] = useSearchParams()
+  const focusId = params.get('fermata')
+  const [renaming, setRenaming] = useState<Stop>()
+  const favoriteIds = useLiveQuery(async () => new Set((await db.favorites.where('kind').equals('stop').toArray()).map((f) => f.ref)))
   const stops = useLiveQuery(() => db.stops.filter((s) => s.lat != null && s.lon != null && (s.location_type ?? 0) === 0).toArray())
+  const others = useMemo(() => stops?.filter((s) => !favoriteIds?.has(s.id)), [stops, favoriteIds])
+  const favorites = useMemo(() => stops?.filter((s) => favoriteIds?.has(s.id)), [stops, favoriteIds])
+  const focused = useMemo(() => stops?.find((s) => s.id === focusId), [stops, focusId])
 
   return (
     <div className="map-page">
@@ -110,9 +164,12 @@ export default function MapPage() {
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        {stops && <StopsLayer stops={stops} />}
+        {others && <StopsLayer stops={others} onRename={setRenaming} />}
+        {favorites && <FavoritesLayer stops={favorites} onRename={setRenaming} />}
+        {focused && <FocusStop stop={focused} />}
         <LocateButton />
       </MapContainer>
+      {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}
     </div>
   )
 }

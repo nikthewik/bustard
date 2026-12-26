@@ -1,31 +1,72 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useParams } from 'react-router-dom'
+import { MdOutlineAltRoute } from 'react-icons/md'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { RouteBadge } from '../components/RouteBadge'
+import { useNicknames } from '../data/favorites'
+import { motorwayInfo, routeName, stopLabel } from '../data/names'
 import { tripStops } from '../data/queries'
-import { formatTime } from '../data/time'
+import { formatMinutes, formatTime } from '../data/time'
 
 export default function TripPage() {
   const { routeId = '', tripId = '' } = useParams()
+  const [params] = useSearchParams()
+  const boarding = params.get('da')
+  const nicknames = useNicknames()
   const data = useLiveQuery(() => tripStops(routeId, tripId), [routeId, tripId])
 
   if (!data) return <p className="empty">Caricamento…</p>
-  if (!data.trip) return <p className="empty">Corsa non trovata.</p>
+  const { trip, route, stops } = data
+  if (!trip) return <p className="empty">Corsa non trovata.</p>
+
+  const first = stops[0]
+  const last = stops[stops.length - 1]
+  const boardingIndex = stops.findIndex((s) => s.stop_id === boarding)
+  const motorway = motorwayInfo(trip)
 
   return (
     <section className="page">
-      <div className="page-title">
+      <div className="page-head">
         <div>
-          <h2>
-            <RouteBadge route={data.route} /> {data.trip.headsign ?? data.stops.at(-1)?.stop?.name}
-          </h2>
-          {data.route?.long_name && <small>{data.route.long_name}</small>}
+          <h2>{trip.headsign ?? (last.stop ? stopLabel(last.stop) : routeName(route))}</h2>
+          <p className="subtitle">Da {first.stop ? stopLabel(first.stop) : first.stop_id}</p>
         </div>
+        <RouteBadge route={route} />
       </div>
-      <ol className="timeline">
-        {data.stops.map((s, i) => (
-          <li key={`${s.stop_id}-${i}`}>
+
+      <dl className="card details">
+        <div>
+          <dt>Orario</dt>
+          <dd>
+            {formatTime(first.departure)} – {formatTime(last.arrival)}
+          </dd>
+        </div>
+        <div>
+          <dt>Durata</dt>
+          <dd>{formatMinutes(Math.round((last.arrival - first.departure) / 60))}</dd>
+        </div>
+        {motorway && (
+          <div>
+            <dt>
+              <MdOutlineAltRoute aria-hidden="true" /> Autostrada
+            </dt>
+            <dd>{motorway.label}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Corsa</dt>
+          <dd>n. {trip.id}</dd>
+        </div>
+      </dl>
+
+      <h3 className="list-title">{stops.length} fermate</h3>
+      <ol className="card timeline">
+        {stops.map((s, i) => (
+          <li key={`${s.stop_id}-${i}`} className={i === boardingIndex ? 'here' : i < boardingIndex ? 'before' : undefined}>
             <time className="time">{formatTime(i === 0 ? s.departure : s.arrival)}</time>
-            <Link to={`/fermata/${encodeURIComponent(s.stop_id)}`}>{s.stop?.name ?? s.stop_id}</Link>
+            <Link to={`/fermata/${encodeURIComponent(s.stop_id)}`}>
+              {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
+              {i === boardingIndex && <small>Sali qui</small>}
+            </Link>
           </li>
         ))}
       </ol>

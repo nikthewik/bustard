@@ -1,4 +1,6 @@
 import { db } from './db'
+import { getNicknames } from './favorites'
+import { stopLabel } from './names'
 import type { Route, RouteData, Service, Stop, Trip } from './types'
 import { toGtfsDate } from './time'
 
@@ -23,24 +25,36 @@ function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
+/** Cerca per nome, codice o nome scelto dall'utente. Senza testo restituisce le fermate preferite. */
 export async function searchStops(text: string, limit = 20): Promise<Stop[]> {
-  const raw = text.trim()
-  const q = normalize(raw)
-  if (!q) return []
-  const out: Stop[] = []
-  await db.stops
-    .filter((s) => (s.location_type ?? 0) === 0 && (normalize(s.name).includes(q) || s.code === raw))
-    .until(() => out.length >= limit)
-    .each((s) => {
-      out.push(s)
-    })
-  return out
+  const words = normalize(text).split(/[\s,]+/).filter(Boolean)
+  const nicknames = await getNicknames()
+  if (words.length === 0) {
+    const favorites = await db.favorites.where('kind').equals('stop').reverse().sortBy('created_at')
+    return (await db.stops.bulkGet(favorites.slice(0, limit).map((f) => f.ref))).filter((s) => s !== undefined)
+  }
+
+  const found: { stop: Stop; rank: number }[] = []
+  await db.stops.each((stop) => {
+    if ((stop.location_type ?? 0) !== 0) return
+    const nickname = nicknames.get(stop.id)
+    const name = normalize(`${nickname ?? ''} ${stop.name} ${stop.code ?? ''}`)
+    if (!words.every((w) => name.includes(w))) return
+    found.push({ stop, rank: nickname ? 0 : normalize(stop.name).startsWith(words[0]) ? 1 : 2 })
+  })
+  // A parità, prima le fermate servite da più linee: di solito sono i capolinea e le stazioni
+  const served = await db.stop_routes.bulkGet(found.map((f) => f.stop.id))
+  return found
+    .map((f, i) => ({ ...f, routes: served[i]?.route_ids.length ?? 0 }))
+    .sort((x, y) => x.rank - y.rank || y.routes - x.routes)
+    .slice(0, limit)
+    .map((f) => f.stop)
 }
 
 /** Capolinea della corsa, usato quando manca l'headsign (frequente nei dati Cotral) */
 async function headsigns(entries: { trip: Trip; data: RouteData }[]): Promise<Map<string, string>> {
   const lastIds = [...new Set(entries.map(({ trip, data }) => data.patterns[trip.pattern].at(-1)!))]
-  const stops = new Map((await db.stops.bulkGet(lastIds)).filter(Boolean).map((s) => [s!.id, s!.name]))
+  const stops = new Map((await db.stops.bulkGet(lastIds)).filter(Boolean).map((s) => [s!.id, stopLabel(s!)]))
   const out = new Map<string, string>()
   for (const { trip, data } of entries) {
     out.set(trip.id, trip.headsign ?? stops.get(data.patterns[trip.pattern].at(-1)!) ?? '')

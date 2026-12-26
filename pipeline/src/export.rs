@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::gtfs::Feed;
+use crate::motorway::Motorways;
 use crate::validate::Coverage;
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -252,6 +253,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
     let mut stop_routes: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     let mut pattern_count = 0usize;
     let mut shape_files = 0usize;
+    let motorways = Motorways::load()?;
 
     for (route, file) in routes.iter().zip(&names) {
         let mut trip_idx = by_route.remove(route.id.as_str()).unwrap_or_default();
@@ -261,6 +263,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
         let mut patterns: Vec<Vec<&str>> = Vec::new();
         let mut pattern_ids: HashMap<Vec<u32>, usize> = HashMap::new();
         let mut used_shapes: BTreeSet<&str> = BTreeSet::new();
+        let mut by_shape: HashMap<&str, Vec<&str>> = HashMap::new();
         let mut rows = Vec::with_capacity(trip_idx.len());
         for &i in &trip_idx {
             let t = &feed.trips[i];
@@ -276,7 +279,11 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             let deps: Vec<u32> = st.iter().map(|s| s.dep.unwrap()).collect();
             let dwell: Vec<u32> = st.iter().map(|s| s.dep.unwrap().saturating_sub(s.arr.unwrap())).collect();
             let dwell = dwell.iter().any(|&d| d > 0).then_some(dwell);
-            let shape = opt_str(&t.shape_id).filter(|s| opts.shapes && feed.shapes.contains_key(*s));
+            let shape = opt_str(&t.shape_id).filter(|s| feed.shapes.contains_key(*s));
+            // Null when the trip has no shape, so the app can tell "no motorway" from "unknown".
+            let used_motorways = shape
+                .map(|s| by_shape.entry(s).or_insert_with(|| motorways.used_by(&feed.shapes[s])).clone());
+            let shape = shape.filter(|_| opts.shapes);
             if let Some(s) = shape {
                 used_shapes.insert(s);
             }
@@ -290,6 +297,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
                 shape,
                 deps,
                 dwell,
+                used_motorways,
             ));
         }
         pattern_count += patterns.len();
@@ -301,7 +309,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
                 "route": route.id,
                 "patterns": patterns,
                 "trips": Columns {
-                    fields: &["id", "service", "headsign", "short_name", "direction", "pattern", "shape", "departures", "dwell"],
+                    fields: &["id", "service", "headsign", "short_name", "direction", "pattern", "shape", "departures", "dwell", "motorways"],
                     rows,
                 },
             }),

@@ -9,7 +9,7 @@ and converts it into compact JSON files. The `GTFS data` workflow runs it daily 
 files to the `data` branch. See [pipeline/README.md](pipeline/README.md) for the output format.
 ## App (PWA)
 
-Stack: Vite + React + TypeScript, `vite-plugin-pwa` (Workbox) per il service worker, Dexie per IndexedDB, Leaflet + OpenStreetMap per la mappa. Interfaccia in italiano.
+Stack: Vite + React + TypeScript, `vite-plugin-pwa` (Workbox) per il service worker, Dexie per IndexedDB, Leaflet + OpenStreetMap per la mappa, react-icons (Ionicons) per le icone. Interfaccia in italiano.
 
 ```bash
 npm install
@@ -29,9 +29,9 @@ L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica 
 
 ```
 src/
-  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), preferiti
-  pages/       MapPage (mappa fermate), SearchPage (cerca corsa), FavoritesPage, StopPage, TripPage
-  components/  StopPicker, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
+  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), corse vicine, nomi, preferiti
+  pages/       HomePage (prossimo bus vicino), MapPage (mappa fermate), SearchPage (cerca corsa), FavoritesPage, StopPage, TripPage
+  components/  StopPicker, TripRow, RenameDialog, StopTitle, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
 ```
 
 Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`.

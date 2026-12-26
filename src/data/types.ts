@@ -39,7 +39,7 @@ export interface RouteFile {
   route: string
   /** sequenze di stop_id; ogni corsa ne usa una */
   patterns: string[][]
-  /** fields: id,service,headsign,short_name,direction,pattern,shape,departures,dwell */
+  /** fields: id,service,headsign,short_name,direction,pattern,shape,departures,dwell,motorways */
   trips: Columnar
 }
 
@@ -92,6 +92,8 @@ export interface Trip {
   departures: number[]
   /** arrivo = partenza - dwell[i] */
   dwell: number[] | null
+  /** autostrade percorse (es. A1, A24); null o assente = non si sa */
+  motorways?: string[] | null
 }
 
 /** Contenuto di routes/<file>.json decodificato */
@@ -115,6 +117,8 @@ export interface Favorite {
   id: string
   kind: FavoriteKind
   label: string
+  /** nome scelto dall'utente, solo per le fermate */
+  nickname?: string
   /** stop id, route id oppure "da>a" */
   ref: string
   created_at: number

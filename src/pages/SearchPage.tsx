@@ -1,18 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { IoSwapVertical } from 'react-icons/io5'
+import { useSearchParams } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
-import { RouteBadge } from '../components/RouteBadge'
 import { StopPicker } from '../components/StopPicker'
+import { TripRow } from '../components/TripRow'
 import { db } from '../data/db'
+import { stopLabel } from '../data/names'
 import { journeysBetween } from '../data/queries'
-import { formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
+import { formatMinutes, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import type { Stop } from '../data/types'
-
-function durationLabel(seconds: number) {
-  const min = Math.round(seconds / 60)
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`
-}
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams()
@@ -48,45 +45,56 @@ export default function SearchPage() {
 
   return (
     <section className="page">
-      <h2>Cerca una corsa</h2>
-      <form className="search-form" onSubmit={(e) => e.preventDefault()}>
-        <StopPicker label="Da" value={from} onChange={setFrom} />
-        <button type="button" className="swap" onClick={swap} aria-label="Inverti partenza e arrivo">
-          ⇅
-        </button>
-        <StopPicker label="A" value={to} onChange={setTo} />
-        <div className="toolbar">
-          <label>
-            Data <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <div className="page-head">
+        <h2>Cerca una corsa</h2>
+      </div>
+      <form onSubmit={(e) => e.preventDefault()}>
+        <div className="card fields journey-fields">
+          <StopPicker label="Da" value={from} onChange={setFrom} />
+          <StopPicker label="A" value={to} onChange={setTo} />
+          <button type="button" className="icon-button swap" onClick={swap} aria-label="Inverti partenza e arrivo" title="Inverti">
+            <IoSwapVertical aria-hidden="true" />
+          </button>
+        </div>
+        <div className="card fields split">
+          <label className="field">
+            <span>Data</span>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
-          <label>
-            Dalle <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <label className="field">
+            <span>Dalle</span>
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </label>
         </div>
       </form>
 
       {from && to && (
-        <div className="page-title">
-          <h3>
-            {from.name} → {to.name}
-          </h3>
-          <FavoriteButton kind="journey" refId={`${from.id}>${to.id}`} label={`${from.name} → ${to.name}`} />
+        <div className="list-head">
+          <h3 className="list-title">Corse dirette</h3>
+          <FavoriteButton kind="journey" refId={`${from.id}>${to.id}`} label={`${stopLabel(from)} → ${stopLabel(to)}`} />
         </div>
       )}
 
-      {results === null && <p className="empty">Scegli una fermata di partenza e una di arrivo.</p>}
-      {results?.length === 0 && <p className="empty">Nessuna corsa diretta trovata per questa data e ora.</p>}
+      {results === null && <p className="empty">Scegli da dove parti e dove vai per vedere le corse dirette.</p>}
+      {results?.length === 0 && (
+        <p className="empty">
+          Nessuna corsa diretta da quest'ora in poi. Prova un'altra data, o la fermata dall'altro lato della strada.
+        </p>
+      )}
       <ul className="list">
-        {results?.map((j) => (
-          <li key={`${j.trip.id}-${j.departure}`}>
-            <Link to={`/corsa/${encodeURIComponent(j.route?.id ?? '')}/${encodeURIComponent(j.trip.id)}`} className="list-row">
-              <time className="time">{formatTime(j.departure)}</time>
-              <span className="muted">→ {formatTime(j.arrival)}</span>
-              <RouteBadge route={j.route} />
-              <span className="grow muted">{durationLabel(j.arrival - j.departure)}</span>
-            </Link>
-          </li>
-        ))}
+        {from &&
+          results?.map((j) => (
+            <TripRow
+              key={`${j.trip.id}-${j.departure}`}
+              trip={j.trip}
+              route={j.route}
+              stopId={from.id}
+              time={formatTime(j.departure)}
+              title={`Arrivo ${formatTime(j.arrival)}`}
+              detail={`Direzione ${j.headsign}`}
+              aside={formatMinutes(Math.round((j.arrival - j.departure) / 60))}
+            />
+          ))}
       </ul>
     </section>
   )

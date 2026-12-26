@@ -4,6 +4,7 @@
 mod date;
 mod export;
 mod gtfs;
+mod motorway;
 mod report;
 mod validate;
 

@@ -78,6 +78,9 @@ fn converts_fixture_feed() {
 
     let r10 = read(out.join("routes/R10.json"));
     assert_eq!(r10["trips"]["rows"][0][8], serde_json::json!([0, 60]), "dwell at Frascati is 60 s");
+    assert_eq!(r10["trips"]["fields"][9], "motorways");
+    assert_eq!(r10["trips"]["rows"][0][9], serde_json::json!([]), "a shape away from motorways");
+    assert!(t4[9].is_null(), "unknown without a shape");
     assert_eq!(r10["trips"]["rows"][2][7][0], 87000, "times after midnight stay above 24h");
 
     let shapes = read(out.join("shapes/R10.json"));

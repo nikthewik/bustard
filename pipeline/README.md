@@ -23,6 +23,10 @@ https://raw.githubusercontent.com/nikthewik/bustard/data/<file>
 - Cotral does not publish an explicit license for the feed. Show "Dati: Cotral S.p.A." in the
   app and do not present the data as official.
 
+- `data/motorways.json` holds the motorway geometry, © OpenStreetMap contributors (ODbL). It comes
+  from the Overpass query `way["highway"="motorway"](40.7,11.2,43.1,14.3);out tags geom;`, keeping
+  A1, A1dir, A12, A24, A25, A90 and A91, simplified to 4 m. It rarely needs refreshing.
+
 ## Usage
 
 ```sh
@@ -97,9 +101,9 @@ Shapes and agencies are not included.
   "route": "R10",
   "patterns": [["S1", "S2"], ["S2", "S1"]],
   "trips": {
-    "fields": ["id", "service", "headsign", "short_name", "direction", "pattern", "shape", "departures", "dwell"],
+    "fields": ["id", "service", "headsign", "short_name", "direction", "pattern", "shape", "departures", "dwell", "motorways"],
     "rows": [
-      ["T1", "FER", "Frascati", null, 0, 0, "SH1", [21600, 22860], [0, 60]]
+      ["T1", "FER", "Frascati", null, 0, 0, "SH1", [21600, 22860], [0, 60], ["A1"]]
     ]
   }
 }
@@ -109,6 +113,10 @@ Shapes and agencies are not included.
 - `departures[i]` is the departure time at `patterns[pattern][i]`.
 - `dwell` is `null` when arrival equals departure at every stop; otherwise
   `arrival[i] = departures[i] - dwell[i]`.
+- `motorways` lists the motorways the trip uses for at least 2 km, longest stretch first. It is
+  empty when there are none and `null` when the trip has no shape. The feed does not say this:
+  it is computed by matching the shape with `data/motorways.json`. Names are OpenStreetMap `ref`s;
+  `A1dir` is the branch towards Rome and `A90` the Grande Raccordo Anulare.
 - Trips are sorted by their first departure.
 
 To list the departures from a stop on a date: read `stop_routes[stop]`, load those route files,

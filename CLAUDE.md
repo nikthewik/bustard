@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Bustard is an offline-first PWA for Cotral (Lazio) bus timetables. There is no backend: a Rust CLI (`pipeline/`) run by a GitHub Action turns the GTFS feed into static files on the `data` branch, and the React app (`src/`) downloads them into IndexedDB.
+
+## Commands
+
+App (from the repo root; there is no JS test suite, so type-check + lint are the checks):
+
+```bash
+npm run dev          # service worker disabled in dev
+npm run build        # tsc -b && vite build
+npm run lint         # oxlint
+npm run preview      # serves dist/ on :4173; use this to test PWA install/offline
+npm run sample-data  # regenerate public/sample-data/ (invented data)
+```
+
+Pipeline (from `pipeline/`):
+
+```bash
+cargo test --locked
+cargo test --locked converts_fixture_feed   # single test, by name
+cargo test --locked --test cli              # end-to-end tests only (zip tests/fixtures/mini and run the binary)
+cargo run --release -- --input feed.zip --out dist   # without --input it downloads the official feed
+```
+
+Build-time env vars: `VITE_GTFS_BASE_URL` selects the data source (e.g. `https://raw.githubusercontent.com/nikthewik/bustard/data/`); unset means the sample data. A git-ignored `.env.local` may set it, so check there before assuming which data the dev server shows. `BASE_PATH=/bustard/` is for GitHub Pages.
+
+## Data flow
+
+1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
+2. `.github/workflows/gtfs-data.yml` runs daily and publishes to `data` only if `data_version` changed. That branch is a single force-pushed commit; never edit it by hand. **A push to `main` that touches `pipeline/**` or the workflow also publishes**, so format changes reach clients immediately.
+3. `src/data/importer.ts` compares `meta.json`'s `data_version` with the stored one and, if different, downloads `bundle.ndjson.gz` (line 1: common tables; then one line per route). If `meta.json` has no `bundle` (the sample data), it falls back to fetching the separate files.
+4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Favorites are not in `datasetTables()` and survive updates.
+5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/queries.ts`; they never fetch timetables themselves.
+
+The single bundle is deliberate: fetching route files one by one meant thousands of requests per sync, which is slow and risks raw.githubusercontent.com rate limits.
+
+## Changing the data format
+
+The format is specified in `pipeline/README.md` and implemented in several places that must stay in step: `pipeline/src/export.rs`, `src/data/types.ts`, `src/data/importer.ts` and `scripts/make-sample-data.mjs`.
+
+- Bundle layout changes: bump `BUNDLE_FORMAT` in `export.rs`. It is hashed into `data_version`; without the bump, unchanged timetables would not be republished.
+- Breaking changes: bump `SCHEMA_VERSION` in `export.rs` and `SUPPORTED_SCHEMA` in `importer.ts`. The app refuses any other version and keeps its saved data.
+- Clients re-import only when `data_version` changes. The sample data has a hardcoded one (`sample-2`), so change it in the script when the sample data changes. Likewise, changing only what the importer stores does not refresh existing clients.
+- IndexedDB schema changes: add a new `this.version(n)` in `src/data/db.ts`; don't edit existing versions.
+
+## Domain conventions
+
+- Dates are integers `YYYYMMDD`. Times are seconds after midnight of the service day and can exceed 86400. Service `days` is a bitmask with Monday = 1 … Sunday = 64.
+- A trip's `pattern` indexes into its route's `patterns` (stop id sequences), and `departures[i]` belongs to stop `i` of that pattern. Arrival is `departures[i] - dwell[i]`; `dwell` is `null` when it is always zero.
+- Route ids are not safe file names: use the route's `file` field for `routes/<file>.json`.
+- Cotral omits the headsign; `queries.ts` falls back to the name of the trip's last stop.
+- Raw stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel`/`parseStopName`/`routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
+- The feed does not say whether a trip uses the motorway. `pipeline/src/motorway.rs` works it out by matching shapes with OpenStreetMap geometry (`pipeline/data/motorways.json`) and exports a `motorways` list per trip: `[]` means none, `null` or missing means unknown, and the UI then shows nothing.
+- `src/data/nearby.ts` picks the Home trips by waiting time plus walking time. It works with absolute timestamps and also checks yesterday's service, for trips after midnight.
+- Cotral publishes no explicit license: keep the "Dati: Cotral S.p.A." credit (Home footer) and don't present the data as official.
+
+## Code conventions
+
+- UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments, docs) is in English.
+- The app uses `HashRouter`. Ids in links go through `encodeURIComponent`.
+- Icons come from `react-icons` (`io5` first, outline by default and filled when active). Colors are CSS variables at the top of `src/index.css`, with a dark variant for each.
+- `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; don't import Leaflet elsewhere.
+- The service worker precaches only the app shell (plus a limited OSM tile cache). Timetables belong in IndexedDB, not in Workbox caches.

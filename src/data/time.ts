@@ -30,3 +30,20 @@ export function toInputDate(d: Date): string {
 export function secondsOfDay(d: Date = new Date()): number {
   return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
 }
+
+/** 95 → "1 h 35 min" */
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const m = minutes % 60
+  return m ? `${Math.floor(minutes / 60)} h ${m} min` : `${minutes / 60} h`
+}
+
+/** Istante → "HH:MM" (ora locale) */
+export function formatClock(ms: number): string {
+  return formatTime(secondsOfDay(new Date(ms)))
+}
+
+export function formatDistance(meters: number): string {
+  if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`
+  return `${(meters / 1000).toLocaleString('it', { maximumFractionDigits: 1 })} km`
+}

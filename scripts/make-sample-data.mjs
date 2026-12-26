@@ -31,11 +31,12 @@ const stops = [
 
 // [id, short_name, long_name, color, pattern andata, minuti tra fermate, prima partenza, ultima, frequenza (min)]
 const lines = [
-  ['R01', '501', 'Roma Anagnina - Frascati - Velletri', '0B4F9C', ['S001', 'S003', 'S002', 'S004', 'S005', 'S006'], 12, '05:30', '22:00', 30],
-  ['R02', '502', 'Roma Anagnina - Marino - Albano', '0B4F9C', ['S001', 'S004', 'S005'], 15, '06:00', '21:30', 45],
-  ['R03', '610', 'Roma Ponte Mammolo - Tivoli - Subiaco', '1E7D32', ['S010', 'S011', 'S012', 'S013'], 22, '05:45', '21:00', 60],
-  ['R04', '701', 'Roma Saxa Rubra - Sutri - Viterbo', 'B71C1C', ['S020', 'S021', 'S022', 'S023'], 25, '06:15', '20:15', 60],
-  ['R05', '801', 'Roma EUR Fermi - Aprilia - Latina', '6A1B9A', ['S030', 'S031', 'S032', 'S033'], 20, '05:50', '21:50', 40],
+  // ultimo valore: autostrade percorse
+  ['R01', '501', 'Roma Anagnina - Frascati - Velletri', '0B4F9C', ['S001', 'S003', 'S002', 'S004', 'S005', 'S006'], 12, '05:30', '22:00', 30, []],
+  ['R02', '502', 'Roma Anagnina - Marino - Albano', '0B4F9C', ['S001', 'S004', 'S005'], 15, '06:00', '21:30', 45, []],
+  ['R03', '610', 'Roma Ponte Mammolo - Tivoli - Subiaco', '1E7D32', ['S010', 'S011', 'S012', 'S013'], 22, '05:45', '21:00', 60, ['A24']],
+  ['R04', '701', 'Roma Saxa Rubra - Sutri - Viterbo', 'B71C1C', ['S020', 'S021', 'S022', 'S023'], 25, '06:15', '20:15', 60, ['A90']],
+  ['R05', '801', 'Roma EUR Fermi - Aprilia - Latina', '6A1B9A', ['S030', 'S031', 'S032', 'S033'], 20, '05:50', '21:50', 40, []],
 ]
 
 const hm = (s) => s.split(':').reduce((h, m) => h * 60 + Number(m)) * 60
@@ -44,7 +45,7 @@ const routes = { fields: ['id', 'agency', 'short_name', 'long_name', 'type', 'co
 const stopRoutes = {}
 let totalTrips = 0
 
-for (const [id, short, long, color, pattern, hop, first, last, freq] of lines) {
+for (const [id, short, long, color, pattern, hop, first, last, freq, motorways] of lines) {
   const patterns = [pattern, [...pattern].reverse()]
   const rows = []
   for (const service of ['FER', 'FES']) {
@@ -54,7 +55,7 @@ for (const [id, short, long, color, pattern, hop, first, last, freq] of lines) {
       for (let t = hm(first); t <= hm(last); t += step) {
         const departures = patterns[dir].map((_, i) => t + i * hop * 60)
         const dwell = patterns[dir].map((_, i) => (i === 0 || i === patterns[dir].length - 1 ? 0 : 60))
-        rows.push([`${id}-${service}-${dir}-${++n}`, service, null, null, dir, dir, null, departures, dwell])
+        rows.push([`${id}-${service}-${dir}-${++n}`, service, null, null, dir, dir, null, departures, dwell, motorways])
       }
     }
   }
@@ -64,7 +65,7 @@ for (const [id, short, long, color, pattern, hop, first, last, freq] of lines) {
   write(`routes/${id}.json`, {
     route: id,
     patterns,
-    trips: { fields: ['id', 'service', 'headsign', 'short_name', 'direction', 'pattern', 'shape', 'departures', 'dwell'], rows },
+    trips: { fields: ['id', 'service', 'headsign', 'short_name', 'direction', 'pattern', 'shape', 'departures', 'dwell', 'motorways'], rows },
   })
   for (const s of pattern) (stopRoutes[s] ??= []).push(id)
 }
@@ -84,7 +85,7 @@ write('services.json', {
 write('stop_routes.json', stopRoutes)
 write('meta.json', {
   schema_version: 1,
-  data_version: 'sample-1',
+  data_version: 'sample-2',
   generated_at: '2026-12-07T00:00:00Z',
   source: { url: 'sample', sha256: '', bytes: 0 },
   feed_info: { publisher_name: 'Dati di esempio Bustard' },
