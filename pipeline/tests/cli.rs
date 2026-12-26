@@ -1,0 +1,125 @@
+//! End-to-end test: zips the fixture feed, runs the binary on it and checks the output.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+fn tmp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("bustard-gtfs-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn zip_fixture(dir: &Path) -> PathBuf {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
+    let path = dir.join("feed.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let mut entries: Vec<_> = fs::read_dir(src).unwrap().map(|e| e.unwrap().path()).collect();
+    entries.sort();
+    for p in entries {
+        zip.start_file(p.file_name().unwrap().to_str().unwrap(), zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&fs::read(&p).unwrap()).unwrap();
+    }
+    zip.finish().unwrap();
+    path
+}
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_bustard-gtfs")).args(args).output().unwrap()
+}
+
+fn read(path: PathBuf) -> Value {
+    serde_json::from_slice(&fs::read(&path).unwrap_or_else(|_| panic!("missing {}", path.display()))).unwrap()
+}
+
+#[test]
+fn converts_fixture_feed() {
+    let dir = tmp("ok");
+    let zip = zip_fixture(&dir);
+    let out = dir.join("out");
+    let res = run(&[
+        "--input", zip.to_str().unwrap(),
+        "--out", out.to_str().unwrap(),
+        "--today", "20261207",
+        "--max-error-ratio", "0.5",
+    ]);
+    assert!(res.status.success(), "{}", String::from_utf8_lossy(&res.stderr));
+
+    let meta = read(out.join("meta.json"));
+    assert_eq!(meta["counts"]["routes"], 2, "the route without trips is left out");
+    assert_eq!(meta["counts"]["trips"], 5, "the trip with an unknown service is dropped");
+    assert_eq!(meta["coverage"]["start"], 20261201);
+    assert_eq!(meta["coverage"]["end"], 20261231);
+
+    let stops = read(out.join("stops.json"));
+    let s1 = &stops["rows"][0];
+    assert_eq!(s1[0], "S1");
+    assert_eq!(s1[2], "ROMA (Anagnina) Metro A");
+    assert!(stops["rows"][4][3].is_null(), "a stop without coordinates has a null position");
+
+    let routes = read(out.join("routes.json"));
+    assert_eq!(routes["rows"][0][2], "2", "routes are sorted by short name, numerically");
+    assert_eq!(routes["rows"][0][7], "R2_A", "the file name is made safe");
+    assert_eq!(routes["rows"][1][9], true, "route 10 has a shape");
+
+    let r2 = read(out.join("routes/R2_A.json"));
+    assert_eq!(r2["patterns"].as_array().unwrap().len(), 2);
+    let t4 = &r2["trips"]["rows"][0];
+    assert_eq!(t4[0], "T4");
+    assert_eq!(t4[7], serde_json::json!([28800, 30000, 31200]), "the missing time is interpolated");
+    let t5 = &r2["trips"]["rows"][1];
+    assert_eq!(r2["patterns"][t5[5].as_u64().unwrap() as usize], serde_json::json!(["S1", "S3", "S4", "S5"]),
+        "stops follow stop_sequence, not file order");
+
+    let r10 = read(out.join("routes/R10.json"));
+    assert_eq!(r10["trips"]["rows"][0][8], serde_json::json!([0, 60]), "dwell at Frascati is 60 s");
+    assert_eq!(r10["trips"]["rows"][2][7][0], 87000, "times after midnight stay above 24h");
+
+    let shapes = read(out.join("shapes/R10.json"));
+    assert!(shapes["SH1"].is_string());
+
+    let services = read(out.join("services.json"));
+    let fer = services["rows"].as_array().unwrap().iter().find(|r| r[0] == "FER").unwrap();
+    assert_eq!(fer[1], 31, "Monday to Friday");
+    assert_eq!(fer[5], serde_json::json!([20261208]));
+
+    let sr = read(out.join("stop_routes.json"));
+    assert_eq!(sr["S1"], serde_json::json!(["R10", "R2/A"]));
+
+    // The data version only depends on the data, not on the run time.
+    let res = run(&[
+        "--input", zip.to_str().unwrap(), "--out", out.to_str().unwrap(),
+        "--today", "20261207", "--max-error-ratio", "0.5",
+    ]);
+    assert!(res.status.success());
+    assert_eq!(read(out.join("meta.json"))["data_version"], meta["data_version"]);
+}
+
+#[test]
+fn fails_when_too_many_rows_are_bad() {
+    let dir = tmp("strict");
+    let zip = zip_fixture(&dir);
+    let out = dir.join("out");
+    let res = run(&["--input", zip.to_str().unwrap(), "--out", out.to_str().unwrap(), "--today", "20261207"]);
+    assert_eq!(res.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&res.stderr).contains("unknown service_id"));
+    assert!(!out.join("meta.json").exists(), "nothing is written on failure");
+}
+
+#[test]
+fn fails_on_expired_feed() {
+    let dir = tmp("expired");
+    let zip = zip_fixture(&dir);
+    let out = dir.join("out");
+    let res = run(&[
+        "--input", zip.to_str().unwrap(), "--out", out.to_str().unwrap(),
+        "--today", "20270115", "--max-error-ratio", "0.5",
+    ]);
+    assert_eq!(res.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&res.stderr).contains("expired"));
+}

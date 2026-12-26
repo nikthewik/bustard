@@ -1,0 +1,6 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station
+S1,1001,"ROMA (Anagnina) Metro A",41.842,12.586,0,
+S2,1002,FRASCATI (P.zza Marconi),41.807,12.680,0,
+S3,1003,"GROTTAFERRATA, Via Roma",41.788,12.671,0,
+S4,1004,MARINO (Centro),41.770,12.660,0,
+S5,1005,Fermata senza coordinate,,,0,

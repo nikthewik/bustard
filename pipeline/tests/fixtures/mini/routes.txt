@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+R10,COTRAL,10,Roma Anagnina - Frascati,3,1e64c8
+R2/A,COTRAL,2,Roma Anagnina - Marino,3,
+RX,COTRAL,99,Linea senza corse,3,
