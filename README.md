@@ -20,7 +20,7 @@ npm run preview    # serve dist/ su http://localhost:4173: qui la PWA è install
 
 ### Dati
 
-L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica in `pipeline/README.md`) e li salva in IndexedDB. A ogni avvio, e quando il dispositivo torna online, scarica `meta.json`; se `data_version` è cambiata riscarica tutto, altrimenti usa i dati locali.
+L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica in `pipeline/README.md`) e li salva in IndexedDB. A ogni avvio, e quando il dispositivo torna online, scarica `meta.json`; se `data_version` è cambiata scarica `bundle.ndjson.gz`, un unico file compresso con tutti gli orari, altrimenti usa i dati locali. I nuovi orari sostituiscono i vecchi solo a scaricamento completato. Se `meta.json` non indica un bundle (dati di esempio), l'app legge i file separati.
 
 - Senza configurazione usa i **dati di esempio** in `public/sample-data/` (fermate e orari inventati, rigenerabili con `npm run sample-data`).
 - Per i dati reali: `VITE_GTFS_BASE_URL=https://raw.githubusercontent.com/nikthewik/bustard/data/ npm run build`

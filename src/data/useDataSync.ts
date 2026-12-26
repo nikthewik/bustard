@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { syncData, type SyncStatus } from './importer'
+import { syncData, type SyncProgress, type SyncStatus } from './importer'
 
 export interface SyncState {
   status: SyncStatus | 'syncing' | 'idle'
-  progress?: { done: number; total: number }
+  progress?: SyncProgress
   error?: string
   retry: () => void
 }
@@ -21,7 +21,7 @@ export function useDataSync(): SyncState {
     setStatus('syncing')
     setError(undefined)
     try {
-      setStatus(await syncData((done, total) => setProgress({ done, total })))
+      setStatus(await syncData(setProgress))
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setStatus('error')

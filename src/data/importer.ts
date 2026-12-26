@@ -1,6 +1,6 @@
 import { decodeColumnar } from './columnar'
 import { datasetTables, db } from './db'
-import type { Columnar, MetaFile, Route, RouteData, RouteFile, Service, Stop, StopRoutesFile, Trip } from './types'
+import type { BundleHeader, Columnar, MetaFile, Route, RouteData, RouteFile, Service, Stop, StopRoutesFile, Trip } from './types'
 
 /**
  * Cartella con i file della GitHub Action. In produzione:
@@ -14,8 +14,10 @@ const SUPPORTED_SCHEMA = 1
 const ROUTE_FETCH_CONCURRENCY = 12
 const ROUTE_BATCH = 200
 
+const dataUrl = (file: string) => new URL(file, new URL(DATA_BASE_URL, location.href))
+
 async function getJson<T>(file: string): Promise<T> {
-  const res = await fetch(new URL(file, new URL(DATA_BASE_URL, location.href)), { cache: 'no-cache' })
+  const res = await fetch(dataUrl(file), { cache: 'no-cache' })
   if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`)
   return (await res.json()) as T
 }
@@ -34,50 +36,147 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 }
 
 export type SyncStatus = 'updated' | 'up-to-date' | 'offline' | 'error'
-export type ProgressFn = (done: number, total: number) => void
+export interface SyncProgress {
+  phase: 'download' | 'save'
+  done: number
+  total: number
+}
+export type ProgressFn = (progress: SyncProgress) => void
 
-/** Scarica tutti i file e sostituisce il dataset in IndexedDB. */
-async function downloadAndImport(meta: MetaFile, onProgress?: ProgressFn): Promise<void> {
-  const [stopsT, routesT, servicesT, stopRoutes] = await Promise.all([
+interface Dataset {
+  header: Omit<BundleHeader, 'data_version'>
+  routeFiles: AsyncIterable<RouteFile[]>
+}
+
+/** Scarica un file intero, segnalando i byte ricevuti */
+async function getBytes(file: string, total: number, onProgress?: ProgressFn): Promise<Blob> {
+  const res = await fetch(dataUrl(file), { cache: 'no-cache' })
+  if (!res.ok || !res.body) throw new Error(`${file}: HTTP ${res.status}`)
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  const reader = res.body.getReader()
+  let done = 0
+  for (;;) {
+    const r = await reader.read()
+    if (r.done) break
+    chunks.push(r.value)
+    done += r.value.length
+    onProgress?.({ phase: 'download', done, total })
+  }
+  return new Blob(chunks)
+}
+
+async function* readLines(blob: Blob): AsyncGenerator<string> {
+  // Alcuni server decomprimono già i .gz (Content-Encoding): guardiamo i primi byte
+  const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer())
+  const gzipped = magic[0] === 0x1f && magic[1] === 0x8b
+  const bytes = gzipped ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
+  const reader = bytes.pipeThrough(new TextDecoderStream()).getReader()
+  // I pezzi di una riga lunga vengono uniti solo alla fine
+  let parts: string[] = []
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const lines = value.split('\n')
+    for (let i = 0; i < lines.length - 1; i++) {
+      parts.push(lines[i])
+      yield parts.join('')
+      parts = []
+    }
+    parts.push(lines[lines.length - 1])
+  }
+  const last = parts.join('')
+  if (last) yield last
+}
+
+/** File unico compresso: la prima riga ha le tabelle comuni, poi una riga per linea */
+async function openBundle(meta: MetaFile, bundle: { file: string; bytes: number }, onProgress?: ProgressFn): Promise<Dataset> {
+  const lines = readLines(await getBytes(bundle.file, bundle.bytes, onProgress))
+  const first = await lines.next()
+  if (first.done) throw new Error(`${bundle.file}: file vuoto`)
+  const header = JSON.parse(first.value) as BundleHeader
+  // Per qualche minuto dopo una pubblicazione la cache può dare meta.json e bundle di versioni diverse
+  if (header.data_version !== meta.data_version) throw new Error(`${bundle.file}: versione diversa da meta.json`)
+
+  async function* routeFiles() {
+    let batch: RouteFile[] = []
+    for await (const line of lines) {
+      batch.push(JSON.parse(line) as RouteFile)
+      if (batch.length === ROUTE_BATCH) {
+        yield batch
+        batch = []
+      }
+    }
+    if (batch.length) yield batch
+  }
+  return { header, routeFiles: routeFiles() }
+}
+
+/** File separati: usati per i dati di esempio e per i dati pubblicati senza bundle */
+async function openFiles(): Promise<Dataset> {
+  const [stops, routes, services, stop_routes] = await Promise.all([
     getJson<Columnar>('stops.json'),
     getJson<Columnar>('routes.json'),
     getJson<Columnar>('services.json'),
     getJson<StopRoutesFile>('stop_routes.json'),
   ])
-  const stops = decodeColumnar<Stop>(stopsT)
-  const routes = decodeColumnar<Route>(routesT)
-  const services = decodeColumnar<Service>(servicesT)
+  const files = decodeColumnar<Route>(routes).map((r) => r.file)
 
-  // Il feed reale ha ~4.500 linee (≈39 MB): scriviamo i file a blocchi invece di
-  // tenerli tutti in memoria. meta viene scritto per ultimo, quindi se lo scaricamento
-  // si interrompe al prossimo avvio data_version non combacia e si ricomincia.
+  async function* routeFiles() {
+    for (let i = 0; i < files.length; i += ROUTE_BATCH) {
+      yield await mapLimit(files.slice(i, i + ROUTE_BATCH), ROUTE_FETCH_CONCURRENCY, (f) => getJson<RouteFile>(`routes/${f}.json`))
+    }
+  }
+  return { header: { stops, routes, services, stop_routes }, routeFiles: routeFiles() }
+}
+
+/**
+ * Scarica il dataset e sostituisce quello in IndexedDB.
+ * Gli orari nuovi vanno prima in route_data_next, a blocchi per non tenerli tutti in
+ * memoria. Lo scambio avviene alla fine in un'unica transazione: se qualcosa si
+ * interrompe prima, restano intatti gli orari già salvati.
+ */
+async function downloadAndImport(meta: MetaFile, onProgress?: ProgressFn): Promise<void> {
+  const { header, routeFiles } = await (meta.bundle ? openBundle(meta, meta.bundle, onProgress) : openFiles())
+  const stops = decodeColumnar<Stop>(header.stops)
+  const routes = decodeColumnar<Route>(header.routes)
+  const services = decodeColumnar<Service>(header.services)
+  const stopRoutes = Object.entries(header.stop_routes).map(([stop_id, route_ids]) => ({ stop_id, route_ids }))
+
+  const next = db.route_data_next
+  await next.clear()
+  let done = 0
+  for await (const files of routeFiles) {
+    await next.bulkPut(
+      files.map((f): RouteData => ({ route_id: f.route, patterns: f.patterns, trips: decodeColumnar<Trip>(f.trips) })),
+    )
+    done += files.length
+    onProgress?.({ phase: 'save', done, total: routes.length })
+  }
+
   const tables = datasetTables()
-  await db.transaction('rw', tables, async () => {
+  await db.transaction('rw', [...tables, next], async () => {
+    const count = await next.count()
+    if (count !== routes.length) throw new Error(`orari incompleti: ${count} linee su ${routes.length}`)
     await Promise.all(tables.map((t) => t.clear()))
     await db.stops.bulkPut(stops)
     await db.routes.bulkPut(routes)
     await db.services.bulkPut(services)
-    await db.stop_routes.bulkPut(Object.entries(stopRoutes).map(([stop_id, route_ids]) => ({ stop_id, route_ids })))
+    await db.stop_routes.bulkPut(stopRoutes)
+    let batch = await next.orderBy('route_id').limit(ROUTE_BATCH).toArray()
+    while (batch.length) {
+      await db.route_data.bulkPut(batch)
+      batch = await next.where('route_id').above(batch[batch.length - 1].route_id).limit(ROUTE_BATCH).toArray()
+    }
+    await next.clear()
+    await db.meta.put({ key: 'dataset', ...meta })
   })
-
-  let done = 0
-  onProgress?.(0, routes.length)
-  for (let i = 0; i < routes.length; i += ROUTE_BATCH) {
-    const batch = await mapLimit(routes.slice(i, i + ROUTE_BATCH), ROUTE_FETCH_CONCURRENCY, async (r): Promise<RouteData> => {
-      const file = await getJson<RouteFile>(`routes/${r.file}.json`)
-      onProgress?.(++done, routes.length)
-      return { route_id: r.id, patterns: file.patterns, trips: decodeColumnar<Trip>(file.trips) }
-    })
-    await db.route_data.bulkPut(batch)
-  }
-  await db.meta.put({ key: 'dataset', ...meta })
 }
 
 /**
  * Controlla meta.json: se data_version è cambiata riscarica tutto.
  * Offline continua con i dati già presenti.
  */
-export async function syncData(onProgress?: ProgressFn): Promise<SyncStatus> {
+async function checkAndImport(onProgress?: ProgressFn): Promise<SyncStatus> {
   const current = await db.meta.get('dataset')
   let meta: MetaFile
   try {
@@ -93,4 +192,10 @@ export async function syncData(onProgress?: ProgressFn): Promise<SyncStatus> {
   if (current?.data_version === meta.data_version) return 'up-to-date'
   await downloadAndImport(meta, onProgress)
   return 'updated'
+}
+
+/** Una sola sincronizzazione alla volta, anche con l'app aperta in più schede */
+export async function syncData(onProgress?: ProgressFn): Promise<SyncStatus> {
+  if (!navigator.locks) return checkAndImport(onProgress)
+  return await navigator.locks.request('bustard-sync', () => checkAndImport(onProgress))
 }

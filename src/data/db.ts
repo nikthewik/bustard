@@ -7,6 +7,8 @@ export class BustardDB extends Dexie {
   services!: EntityTable<Service, 'id'>
   stop_routes!: EntityTable<StopRoutes, 'stop_id'>
   route_data!: EntityTable<RouteData, 'route_id'>
+  /** Orari in arrivo: diventano route_data solo a scaricamento completato */
+  route_data_next!: EntityTable<RouteData, 'route_id'>
   meta!: EntityTable<MetaRow, 'key'>
   favorites!: EntityTable<Favorite, 'id'>
 
@@ -21,6 +23,7 @@ export class BustardDB extends Dexie {
       meta: 'key',
       favorites: 'id, kind, created_at',
     })
+    this.version(2).stores({ route_data_next: 'route_id' })
   }
 }
 

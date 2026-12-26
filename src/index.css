@@ -110,7 +110,7 @@ li.list-row a { color: inherit; text-decoration: none; }
 .timeline li::before { content: ''; position: absolute; left: -8px; top: 0.85rem; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand); }
 
 .map-page, .map { height: 100%; width: 100%; }
-.map-hint { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 500; background: var(--surface); padding: 0.4rem 0.8rem; border-radius: 999px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); font-size: 0.85rem; }
+.stop-group { text-align: center; line-height: 34px; border-radius: 50%; border: 2px solid #fff; background: #0b4f9c; color: #fff; font-size: 0.75rem; font-weight: 600; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 .map-locate { position: absolute; right: 10px; bottom: 24px; z-index: 500; width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--surface); color: var(--text); font-size: 1.4rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
 .stop-popup { display: grid; gap: 0.25rem; min-width: 12rem; }
 .stop-popup .row { display: flex; justify-content: space-between; align-items: center; }

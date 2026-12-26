@@ -18,11 +18,22 @@ export interface MetaFile {
   generated_at: string
   source?: { url: string; sha256: string; bytes: number }
   feed_info?: Record<string, unknown>
+  /** file unico con tutti gli orari; manca nei dati di esempio */
+  bundle?: { file: string; bytes: number }
   coverage?: { start: number; end: number }
   counts?: Record<string, number>
 }
 
 export type StopRoutesFile = Record<string, string[]>
+
+/** Prima riga del bundle; le righe successive sono RouteFile, una per linea */
+export interface BundleHeader {
+  data_version: string
+  stops: Columnar
+  routes: Columnar
+  services: Columnar
+  stop_routes: StopRoutesFile
+}
 
 export interface RouteFile {
   route: string

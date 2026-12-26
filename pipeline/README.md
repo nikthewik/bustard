@@ -53,6 +53,7 @@ past 86400 for trips after midnight, as in GTFS.
 | File | Content |
 | --- | --- |
 | `meta.json` | Version and summary. Download it first and compare `data_version` with the stored one to know whether anything changed. |
+| `bundle.ndjson.gz` | All the timetable data in one file, which is what the PWA downloads (see below). |
 | `agencies.json` | `id, name, url, timezone, lang, phone` |
 | `stops.json` | `id, code, name, lat, lon, location_type, parent`. `lat`/`lon` are `null` when the feed has no valid position. |
 | `routes.json` | `id, agency, short_name, long_name, type, color, text_color, file, trips, has_shape`. Sorted by line number. `file` is the name of the route's files below. |
@@ -71,12 +72,23 @@ past 86400 for trips after midnight, as in GTFS.
   "generated_at": "2026-12-07T03:31:12Z",
   "source": { "url": "http://…/GTFS_COTRAL.zip", "sha256": "…", "bytes": 17304712 },
   "feed_info": { "publisher_name": "…", "publisher_url": "…", "lang": "it", "start_date": 20261201, "end_date": 20261231, "version": "…" },
+  "bundle": { "file": "bundle.ndjson.gz", "bytes": 3700000 },
   "coverage": { "start": 20261201, "end": 20270131 },
   "counts": { "agencies": 1, "stops": 9000, "routes": 4000, "trips": 100000, "stop_times": 3000000, "patterns": 4000, "services": 1, "shape_files": 4000 }
 }
 ```
 
-`data_version` is a hash of all the data files: it changes only when the data does.
+`data_version` is a hash of all the data files and of the bundle format: it changes only when one of them does.
+
+### `bundle.ndjson.gz`
+
+Gzipped text with one JSON value per line, so that it can be read without parsing it all at once:
+
+1. `{ "data_version", "stops", "routes", "services", "stop_routes" }`: the content of the files with
+   the same names. `data_version` must match `meta.json`; if not, one of the two is a stale cached copy.
+2. every following line is the content of one `routes/<file>.json`, as many as the rows of `routes`.
+
+Shapes and agencies are not included.
 
 ### `routes/<file>.json`
 

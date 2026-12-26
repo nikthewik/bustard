@@ -1,7 +1,7 @@
 //! End-to-end test: zips the fixture feed, runs the binary on it and checks the output.
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -90,6 +90,20 @@ fn converts_fixture_feed() {
 
     let sr = read(out.join("stop_routes.json"));
     assert_eq!(sr["S1"], serde_json::json!(["R10", "R2/A"]));
+
+    // The bundle holds the same data as the separate files.
+    let gz = fs::read(out.join(meta["bundle"]["file"].as_str().unwrap())).unwrap();
+    assert_eq!(meta["bundle"]["bytes"], gz.len());
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&gz[..]).read_to_string(&mut text).unwrap();
+    let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines.len(), 3, "a header and two routes");
+    assert_eq!(lines[0]["data_version"], meta["data_version"]);
+    assert_eq!(lines[0]["stops"], stops);
+    assert_eq!(lines[0]["routes"], routes);
+    assert_eq!(lines[0]["services"], services);
+    assert_eq!(lines[0]["stop_routes"], sr);
+    assert!(lines[1..].contains(&r2) && lines[1..].contains(&r10));
 
     // The data version only depends on the data, not on the run time.
     let res = run(&[

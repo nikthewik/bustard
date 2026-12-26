@@ -3,9 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
+use flate2::{write::GzEncoder, Compression};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -14,6 +16,12 @@ use crate::gtfs::Feed;
 use crate::validate::Coverage;
 
 pub const SCHEMA_VERSION: u32 = 1;
+
+/// All the timetable data in one gzip file, so the app needs one download instead of thousands.
+const BUNDLE_FILE: &str = "bundle.ndjson.gz";
+/// Part of `data_version`: change it when the bundle layout changes, so that the new
+/// layout is published even if the timetables are the same.
+const BUNDLE_FORMAT: &str = "bundle-1";
 
 pub struct Source {
     pub url: String,
@@ -46,15 +54,34 @@ impl Writer {
         Ok(())
     }
 
-    /// Hash of every file except meta.json; changes only when the data changes.
+    /// Hash of every data file (not meta.json or the bundle, which repeats them) and of the
+    /// bundle format; changes only when one of these changes.
     fn data_version(&self) -> String {
         let mut h = Sha256::new();
+        h.update(BUNDLE_FORMAT.as_bytes());
         for (name, bytes) in &self.files {
             h.update(name.as_bytes());
             h.update([0]);
             h.update(bytes);
         }
         hex(&h.finalize())[..16].to_owned()
+    }
+
+    /// Gzipped NDJSON. The first line has the version and the common tables, then there is
+    /// one line for each file in routes/, so the app can read it without parsing it all at once.
+    fn bundle(&self, data_version: &str) -> Result<Vec<u8>> {
+        let mut gz = GzEncoder::new(Vec::new(), Compression::best());
+        write!(gz, "{{\"data_version\":{}", serde_json::to_string(data_version)?)?;
+        for table in ["stops", "routes", "services", "stop_routes"] {
+            write!(gz, ",\"{table}\":")?;
+            gz.write_all(&self.files[&format!("{table}.json")])?;
+        }
+        gz.write_all(b"}\n")?;
+        for (_, bytes) in self.files.iter().filter(|(name, _)| name.starts_with("routes/")) {
+            gz.write_all(bytes)?;
+            gz.write_all(b"\n")?;
+        }
+        Ok(gz.finish()?)
     }
 
     fn flush(&self) -> Result<u64> {
@@ -313,6 +340,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
 
     let fi = &feed.feed_info;
     let data_version = w.data_version();
+    let bundle = w.bundle(&data_version)?;
     let meta = json!({
         "schema_version": SCHEMA_VERSION,
         "data_version": data_version,
@@ -330,6 +358,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             "end_date": fi.end_date,
             "version": opt_str(&fi.version),
         },
+        "bundle": { "file": BUNDLE_FILE, "bytes": bundle.len() },
         "coverage": { "start": coverage.start, "end": coverage.end },
         "counts": {
             "agencies": feed.agencies.len(),
@@ -342,6 +371,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             "shape_files": shape_files,
         },
     });
+    w.files.insert(BUNDLE_FILE.to_owned(), bundle);
     w.put("meta.json", &meta)?;
     let total = w.flush()?;
     eprintln!("wrote {} files, {:.1} MB, data version {data_version}", w.files.len(), total as f64 / 1e6);

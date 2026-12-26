@@ -10,7 +10,10 @@ export function DataStatusBar({ sync }: { sync: SyncState }) {
   let text: string | null = null
   let tone = 'info'
   if (sync.status === 'syncing') {
-    text = sync.progress ? `Scaricamento orari… ${sync.progress.done}/${sync.progress.total} linee` : 'Controllo aggiornamenti orari…'
+    const p = sync.progress
+    text = p
+      ? `${p.phase === 'download' ? 'Scaricamento' : 'Salvataggio'} orari… ${Math.min(100, Math.floor((p.done / p.total) * 100))}%`
+      : 'Controllo aggiornamenti orari…'
   } else if (sync.status === 'offline') {
     text = 'Sei offline: uso gli orari salvati sul dispositivo.'
   } else if (sync.status === 'error') {
