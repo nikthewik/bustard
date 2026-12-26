@@ -34,4 +34,8 @@ src/
   components/  StopPicker, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
 ```
 
-Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`. Per GitHub Pages: `BASE_PATH=/bustard/ npm run build`.
+Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`.
+
+### Pubblicazione
+
+Il workflow `Deploy to GitHub Pages` compila l'app e la pubblica su <https://nikthewik.github.io/bustard/> a ogni push su `main`. In locale la stessa build si ottiene con `BASE_PATH=/bustard/ npm run build`. Gli orari si aggiornano da soli dal branch `data`, senza un nuovo deploy.
