@@ -40,17 +40,17 @@ export function RenameDialog({ stop, onClose }: { stop: Stop; onClose: () => voi
           onChange={(e) => setTyped(e.target.value)}
         />
         <div className="alert-actions">
-          <button type="button" onClick={() => ref.current?.close()}>
+          <button type="button" className="button soft" onClick={() => ref.current?.close()}>
             Annulla
           </button>
-          <button type="submit" className="strong">
+          <button type="submit" className="button">
             Salva
           </button>
         </div>
         {favorite && (
           <button
             type="button"
-            className="destructive"
+            className="button soft destructive"
             onClick={() => {
               void removeFavorite('stop', stop.id)
               ref.current?.close()

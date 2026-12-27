@@ -20,13 +20,16 @@ export interface StopName {
   code?: string
 }
 
+/** "(Metro B)" non si spezza su due righe */
+const keepTogether = (text: string) => text.replace(/\([^)]{1,14}\)/g, (part) => part.replaceAll(' ', '\u00a0'))
+
 /** I nomi Cotral sono come "ARTENA | Campo Sportivo # 1021" */
 export function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
   const match = /^(.*?)\s*#\s*(\S+)\s*$/.exec(stop.name)
   const [place, ...rest] = (match?.[1] ?? stop.name).split('|').map((s) => s.trim())
   const detail = rest.join(' ')
   return {
-    title: detail ? detail[0].toUpperCase() + detail.slice(1) : titleCase(place),
+    title: keepTogether(detail ? detail[0].toUpperCase() + detail.slice(1) : titleCase(place)),
     place: detail ? titleCase(place) : undefined,
     code: stop.code ?? match?.[2],
   }

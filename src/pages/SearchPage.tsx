@@ -94,14 +94,14 @@ export default function SearchPage() {
         )}
       </div>
       <form onSubmit={(e) => e.preventDefault()}>
-        <div className="card fields journey-fields" key={formKey}>
+        <div className="card journey-fields" key={formKey}>
           <StopPicker label="Da" value={from} onChange={(s) => choose(s, to)} />
           <StopPicker label="A" from={from} value={to} onChange={(s) => choose(from, s)} />
           <button type="button" className="icon-button swap" onClick={() => chooseAll(to, from)} aria-label="Inverti partenza e arrivo" title="Inverti">
             <IoSwapVertical aria-hidden="true" />
           </button>
         </div>
-        <div className="card fields split">
+        <div className="card split">
           <label className="field">
             <span>Data</span>
             <input

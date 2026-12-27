@@ -20,8 +20,8 @@ export default defineConfig({
         scope: '.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#f9f9fb',
-        background_color: '#f2f2f7',
+        theme_color: '#e9f2fc',
+        background_color: '#e9f2fc',
         categories: ['travel', 'navigation'],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },

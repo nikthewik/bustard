@@ -93,7 +93,7 @@ interface PopupProps {
 function StopPopup({ stop, onClose, onRename }: PopupProps) {
   const nickname = useNicknames().get(stop.id)
   return (
-    <Popup position={[stop.lat!, stop.lon!]} offset={[0, -8]} autoPan={false} eventHandlers={{ remove: () => onClose(stop) }}>
+    <Popup position={[stop.lat!, stop.lon!]} offset={[0, -8]} maxWidth={320} autoPan={false} eventHandlers={{ remove: () => onClose(stop) }}>
       <div className="stop-popup">
         <div className="stop-popup-head">
           <StopTitle stop={stop} nickname={nickname} showCode />
@@ -158,7 +158,7 @@ function FocusStop({ stop, ring, onOpen }: { stop: Stop; ring: boolean; onOpen: 
   }, [map, key, stop, onOpen])
   if (!ring) return null
   return (
-    <CircleMarker center={[stop.lat!, stop.lon!]} radius={18} interactive={false} pathOptions={{ color: '#f5b700', weight: 5, fill: false }} />
+    <CircleMarker center={[stop.lat!, stop.lon!]} radius={18} interactive={false} pathOptions={{ color: '#ffc928', weight: 5, fill: false }} />
   )
 }
 
@@ -187,7 +187,7 @@ function StopsLayer({ stops, onOpen }: { stops: Stop[]; onOpen: (stop: Stop) => 
       key={s.id}
       center={[s.lat!, s.lon!]}
       radius={7}
-      pathOptions={{ color: '#fff', weight: 2, fillColor: '#003c71', fillOpacity: 1 }}
+      pathOptions={{ color: '#fff', weight: 2, fillColor: '#14499a', fillOpacity: 1 }}
       eventHandlers={{
         click: () => {
           onOpen(s)

@@ -35,7 +35,7 @@ function Header() {
         </button>
       ) : (
         <div className="app-title">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="30" height="30" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="34" height="34" />
           <h1>Bustard</h1>
         </div>
       )}

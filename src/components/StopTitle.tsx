@@ -5,7 +5,7 @@ import type { Stop } from '../data/types'
 export function StopTitle({ stop, nickname, showCode }: { stop: Stop; nickname?: string; showCode?: boolean }) {
   const { title, place, code } = parseStopName(stop)
   const detail = nickname ? stopLabel(stop) : place
-  const codeText = showCode && code ? `codice ${code}` : undefined
+  const codeText = showCode && code ? `codice\u00a0${code}` : undefined
   return (
     <span className="two-lines">
       <span className="primary">{nickname ?? title}</span>

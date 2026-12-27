@@ -34,9 +34,9 @@ export function TripRow({ trip, route, stopId, alightId, time, title, detail, as
           <span className="tags">
             <RouteBadge route={route} />
             <MotorwayBadge trip={trip} />
+            {aside && <span className="aside">{aside}</span>}
           </span>
         </span>
-        {aside && <span className="aside">{aside}</span>}
         <IoChevronForward className="chevron" aria-hidden="true" />
       </Link>
     </li>

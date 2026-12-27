@@ -68,7 +68,9 @@ The format is specified in `pipeline/README.md` and implemented in several place
 
 - UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments, docs) is in English.
 - The app uses `HashRouter`. Ids in links go through `encodeURIComponent`.
-- Icons come from `react-icons` (`io5` first, outline by default and filled when active). Colors are CSS variables at the top of `src/index.css`, with a dark variant for each.
+- Icons come from `react-icons` (`io5` first, outline by default and filled when active). Colors are CSS variables at the top of `src/index.css`, with a dark variant for each, and come from the app icon (`public/favicon.svg`). `--bar` must match `theme-color` in `index.html`. The page gradient (`--bg`) must start and end with `--bar`, because iOS paints the notch and bottom areas with that one color.
+- The look follows Liquid Glass, with one material in three forms: blurred (`--glass`) only for what floats over content (tab bar, back button, map controls, popups, dialogs); translucent (`--surface`, no `backdrop-filter`, to keep scrolling smooth) for cards, lists and page controls; tinted (with `--shine`) for primary buttons, badges and the next-bus card. Controls inside a surface use `--fill`, not another glass layer.
+- Spacing comes from the tokens in `src/index.css` (`--gap` between blocks, `--pad` inside surfaces, `--row`, `--near`), radii from `--radius` and `--capsule`. `.page` spaces its children with `gap`: don't add margins to them. Button labels never wrap.
 - Going back must restore the page as the user left it. Keep page state (search fields, date, side of the road) in the URL with `setParams(..., { replace: true })`; `src/useScrollMemory.ts` restores the scroll position per URL, and `MapPage` keeps its view and open stop in the module-level `saved` object.
 - Motorway trips are marked with `MotorwayBadge` (green, with the road name, e.g. "A24", or "AUTOSTRADA" if unknown).
 - `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; don't import Leaflet elsewhere.

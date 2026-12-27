@@ -74,7 +74,7 @@ export default function StopPage() {
         <div>
           <h2>{nickname ?? title}</h2>
           <p className="subtitle">
-            {[nickname ? stopLabel(stop) : place, code && `codice ${code}`].filter(Boolean).join(', ')}
+            {[nickname ? stopLabel(stop) : place, code && `codice\u00a0${code}`].filter(Boolean).join(', ')}
           </p>
         </div>
         <FavoriteButton kind="stop" refId={stop.id} label={stopLabel(stop)} onNamed={() => setRenaming(true)} />
@@ -93,7 +93,7 @@ export default function StopPage() {
         )}
       </div>
 
-      <div className="card fields">
+      <div className="card">
         <label className="field">
           <span>Data</span>
           <input
@@ -140,7 +140,7 @@ export default function StopPage() {
         </fieldset>
       )}
       {siblings.length > 0 && (
-        <div className={`side-note${showOther ? ' other' : ''}`}>
+        <div className={`card side-note${showOther ? ' other' : ''}`}>
           <p>
             <strong>
               {showOther
