@@ -1,0 +1,57 @@
+name: Checks
+
+# Required before merging into main. No path filters: a workflow skipped by a filter
+# leaves its required checks pending, and the pull request could never be merged.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The job names are the ones listed in the ruleset of main: rename them there too.
+  app:
+    name: App checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check and build
+        run: npm run build
+        env:
+          BASE_PATH: /bustard/
+
+  pipeline:
+    name: Pipeline checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pipeline
+
+      - name: Test
+        run: cargo test --locked
