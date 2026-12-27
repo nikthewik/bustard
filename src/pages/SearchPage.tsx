@@ -186,6 +186,7 @@ export default function SearchPage() {
             trip={j.trip}
             route={j.route}
             stopId={j.stop.id}
+            alightId={j.alight.id}
             time={formatTime(j.departure)}
             title={`Arrivo ${formatTime(j.arrival)}`}
             detail={`Direzione ${j.headsign}${from && j.stop.id !== from.id ? '. Si sale alla fermata opposta' : ''}`}

@@ -9,6 +9,8 @@ interface Props {
   trip: Trip
   route?: Route
   stopId: string
+  /** Fermata in cui scendere, se è nota */
+  alightId?: string
   time: string
   title: ReactNode
   detail?: string
@@ -16,11 +18,13 @@ interface Props {
 }
 
 /** Riga di un elenco di corse: ora, destinazione, linea e autostrada */
-export function TripRow({ trip, route, stopId, time, title, detail, aside }: Props) {
+export function TripRow({ trip, route, stopId, alightId, time, title, detail, aside }: Props) {
+  const params = new URLSearchParams({ da: stopId })
+  if (alightId) params.set('a', alightId)
   return (
     <li>
       <Link
-        to={`/corsa/${encodeURIComponent(route?.id ?? '')}/${encodeURIComponent(trip.id)}?da=${encodeURIComponent(stopId)}`}
+        to={`/corsa/${encodeURIComponent(route?.id ?? '')}/${encodeURIComponent(trip.id)}?${params}`}
         className="row"
       >
         <time className="time">{time}</time>

@@ -20,7 +20,7 @@ export default defineConfig({
         scope: '.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#f2f2f7',
+        theme_color: '#f9f9fb',
         background_color: '#f2f2f7',
         categories: ['travel', 'navigation'],
         icons: [

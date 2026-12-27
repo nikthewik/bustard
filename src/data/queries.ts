@@ -170,6 +170,8 @@ export async function departuresFromStop(stopId: string, date: Date, fromSeconds
 }
 
 export interface Journey extends Departure {
+  /** Fermata in cui scendere */
+  alight: Stop
   arrival: number
 }
 
@@ -191,7 +193,7 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
     routesById(common),
   ])
 
-  const hits: { trip: Trip; data: RouteData; stop: Stop; departure: number; arrival: number }[] = []
+  const hits: { trip: Trip; data: RouteData; stop: Stop; alight: Stop; departure: number; arrival: number }[] = []
   for (const data of datas) {
     if (!data) continue
     const ends = data.patterns.map((p) => {
@@ -199,7 +201,7 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
       const j = i < 0 ? -1 : p.findIndex((id, n) => n > i && to.has(id))
       if (j < 0) return undefined
       for (let n = i + 1; n < j; n++) if (from.has(p[n])) i = n
-      return { i, j, stop: from.get(p[i])! }
+      return { i, j, stop: from.get(p[i])!, alight: to.get(p[j])! }
     })
     for (const trip of data.trips) {
       const end = ends[trip.pattern]
@@ -208,6 +210,7 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
         trip,
         data,
         stop: end.stop,
+        alight: end.alight,
         departure: trip.departures[end.i],
         arrival: trip.departures[end.j] - (trip.dwell?.[end.j] ?? 0),
       })
@@ -216,10 +219,11 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
   const names = await headsigns(hits)
   return hits
     .sort((x, y) => x.departure - y.departure)
-    .map(({ trip, data, stop, departure, arrival }) => ({
+    .map(({ trip, data, stop, alight, departure, arrival }) => ({
       trip,
       route: routes.get(data.route_id),
       stop,
+      alight,
       headsign: names.get(trip.id) ?? '',
       departure,
       arrival,

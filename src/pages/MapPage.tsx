@@ -1,8 +1,8 @@
 import 'leaflet/dist/leaflet.css'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { divIcon, type Map as LeafletMap } from 'leaflet'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { IoLocate } from 'react-icons/io5'
+import { divIcon, DomEvent, type Map as LeafletMap } from 'leaflet'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IoAdd, IoLocate, IoRemove } from 'react-icons/io5'
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
@@ -145,16 +145,18 @@ function FavoritesLayer({ stops, focused, onOpen }: { stops: Stop[]; focused?: S
   ))
 }
 
-/** Centra la mappa sulla fermata indicata da ?fermata=… */
-function FocusStop({ stop }: { stop: Stop }) {
+/** Centra la mappa sulla fermata indicata da ?fermata=… e ne apre il riquadro */
+function FocusStop({ stop, ring, onOpen }: { stop: Stop; ring: boolean; onOpen: (stop: Stop) => void }) {
   const map = useMap()
   const { key } = useLocation()
   useEffect(() => {
-    // Tornando indietro la chiave è la stessa: resta la vista lasciata dall'utente
+    // Tornando indietro la chiave è la stessa: restano la vista e il riquadro lasciati dall'utente
     if (saved.focusedKey === key) return
     saved.focusedKey = key
     map.setView([stop.lat!, stop.lon!], STOP_ZOOM)
-  }, [map, key, stop.lat, stop.lon])
+    onOpen(stop)
+  }, [map, key, stop, onOpen])
+  if (!ring) return null
   return (
     <CircleMarker center={[stop.lat!, stop.lon!]} radius={18} interactive={false} pathOptions={{ color: '#f5b700', weight: 5, fill: false }} />
   )
@@ -196,23 +198,46 @@ function StopsLayer({ stops, onOpen }: { stops: Stop[]; onOpen: (stop: Stop) => 
   ))
 }
 
+/** I tocchi sui pulsanti non devono arrivare alla mappa, che chiuderebbe il riquadro aperto */
+const keepFromMap = (el: HTMLElement | null) => {
+  if (el) DomEvent.disableClickPropagation(el)
+}
+
+function ZoomButtons() {
+  const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
+  return (
+    <div className="map-buttons map-zoom" ref={keepFromMap}>
+      <button type="button" aria-label="Ingrandisci" title="Ingrandisci" disabled={zoom >= map.getMaxZoom()} onClick={() => map.zoomIn()}>
+        <IoAdd aria-hidden="true" />
+      </button>
+      <button type="button" aria-label="Riduci" title="Riduci" disabled={zoom <= map.getMinZoom()} onClick={() => map.zoomOut()}>
+        <IoRemove aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 function LocateButton() {
   const map = useMap()
   const [busy, setBusy] = useState(false)
   return (
-    <button
-      type="button"
-      className="map-locate"
-      disabled={busy}
-      aria-label="Mostra la mia posizione"
-      onClick={() => {
-        setBusy(true)
-        map.locate({ setView: true, maxZoom: 15 })
-        map.once('locationfound locationerror', () => setBusy(false))
-      }}
-    >
-      <IoLocate aria-hidden="true" />
-    </button>
+    <div className="map-buttons map-locate" ref={keepFromMap}>
+      <button
+        type="button"
+        disabled={busy}
+        aria-label="Mostra la mia posizione"
+        title="La mia posizione"
+        onClick={() => {
+          setBusy(true)
+          map.locate({ setView: true, maxZoom: 15 })
+          map.once('locationfound locationerror', () => setBusy(false))
+        }}
+      >
+        <IoLocate aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 
@@ -233,7 +258,7 @@ export default function MapPage() {
     saved.openId = openId
   }, [openId])
 
-  const open = (stop: Stop) => setOpenId(stop.id)
+  const open = useCallback((stop: Stop) => setOpenId(stop.id), [])
   const close = (stop: Stop) => {
     // Leaflet chiude il riquadro anche quando si lascia la pagina: in quel caso va ricordato aperto
     setTimeout(() => {
@@ -249,20 +274,23 @@ export default function MapPage() {
 
   return (
     <div className="map-page">
-      <MapContainer center={saved.center} zoom={saved.zoom} className="map" preferCanvas>
+      <MapContainer center={saved.center} zoom={saved.zoom} className="map" zoomControl={false} preferCanvas>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
+        {/* Prima di FocusStop: devono già ascoltare la mappa quando si sposta sulla fermata */}
+        <SaveView />
+        <ZoomButtons />
         {others && <StopsLayer stops={others} onOpen={open} />}
         {favorites && <FavoritesLayer stops={favorites} focused={focused} onOpen={open} />}
-        {focused && <FocusStop stop={focused} />}
+        {/* La fermata aperta ha già il suo anello */}
+        {focused && <FocusStop stop={focused} ring={opened !== focused || !!favorites?.includes(focused)} onOpen={open} />}
         {opened && !favorites?.includes(opened) && (
           <Marker position={[opened.lat!, opened.lon!]} icon={openedIcon} interactive={false} keyboard={false} />
         )}
         {opened && <StopPopup key={opened.id} stop={opened} onClose={close} onRename={setRenaming} />}
-        <SaveView />
         <LocateButton />
       </MapContainer>
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}

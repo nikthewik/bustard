@@ -27,17 +27,18 @@ function Header() {
   const isDetail = /^\/(fermata|corsa)\//.test(pathname)
   return (
     <header className="app-header">
-      {isDetail && (
+      {isDetail ? (
         // key è "default" se l'app è stata aperta direttamente su questa pagina
         <button type="button" className="back" onClick={() => (key === 'default' ? navigate('/') : navigate(-1))}>
           <IoChevronBack aria-hidden="true" />
           Indietro
         </button>
+      ) : (
+        <div className="app-title">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="30" height="30" />
+          <h1>Bustard</h1>
+        </div>
       )}
-      <div className="app-title">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="30" height="30" />
-        <h1>Bustard</h1>
-      </div>
     </header>
   )
 }

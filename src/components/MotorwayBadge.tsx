@@ -1,4 +1,3 @@
-import { IoSpeedometer } from 'react-icons/io5'
 import { motorwayInfo } from '../data/names'
 import type { Trip } from '../data/types'
 
@@ -8,7 +7,6 @@ export function MotorwayBadge({ trip }: { trip: Trip }) {
   if (!info?.uses) return null
   return (
     <span className="motorway-badge" role="img" aria-label={info.label} title={info.label}>
-      <IoSpeedometer aria-hidden="true" />
       {info.sign}
     </span>
   )
