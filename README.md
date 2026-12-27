@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://nikthewik.github.io/bustard/">
-    <img src="docs/screenshots/hero.jpg" alt="Bustard on three phones: the stop map and the next bus, in light and dark mode">
+    <img src="docs/screenshots/hero.webp" alt="Bustard on three phones: the stop map and the next bus, in light and dark mode">
   </a>
 </p>
 
@@ -43,9 +43,9 @@ I was tired of the constant shortcomings of the official app, and of third-party
 Four tabs at the bottom, **Home**, **Mappa**, **Cerca** and **Preferiti**, take you everywhere.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home, with a card for the bus leaving in 3 minutes" width="32%">
-  <img src="docs/screenshots/popup.png" alt="A stop open on the map, with buttons for departures and renaming" width="32%">
-  <img src="docs/screenshots/search.png" alt="Search results from Roma Anagnina to Sora" width="32%">
+  <img src="docs/screenshots/home.webp" alt="Home, with a card for the bus leaving in 3 minutes" width="32%">
+  <img src="docs/screenshots/popup.webp" alt="A stop open on the map, with buttons for departures and renaming" width="32%">
+  <img src="docs/screenshots/search.webp" alt="Search results from Roma Anagnina to Sora" width="32%">
 </p>
 
 ### Home: which bus can I catch?
@@ -73,9 +73,9 @@ Pick where you leave from and where you're going: you can type a town, a street 
 Results show departure, arrival, duration and line. Change date and time, swap the two stops with one tap, or star the journey to keep it. Recent searches are one tap away.
 
 <p align="center">
-  <img src="docs/screenshots/trip.png" alt="A trip with its timeline, where to board and where to get off" width="32%">
-  <img src="docs/screenshots/stop.png" alt="Departures from a stop, with a switch between the two sides of the road" width="32%">
-  <img src="docs/screenshots/favorites.png" alt="Favorite stops named Lavoro and Università, and a saved journey" width="32%">
+  <img src="docs/screenshots/trip.webp" alt="A trip with its timeline, where to board and where to get off" width="32%">
+  <img src="docs/screenshots/stop.webp" alt="Departures from a stop, with a switch between the two sides of the road" width="32%">
+  <img src="docs/screenshots/favorites.webp" alt="Favorite stops named Lavoro and Università, and a saved journey" width="32%">
 </p>
 
 ### The trip, stop by stop
