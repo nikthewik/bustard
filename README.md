@@ -1,41 +1,171 @@
-# bustard
+<p align="center">
+  <a href="https://nikthewik.github.io/bustard/">
+    <img src="docs/screenshots/hero.jpg" alt="Bustard on three phones: the stop map and the next bus, in light and dark mode">
+  </a>
+</p>
 
-React PWA for Cotral bus timetables: stop map, trip search and favorites, all offline with IndexedDB. GTFS data is fetched and processed by a Rust-powered GitHub Action.
+<p align="center">
+  <b>Your next Cotral bus, at a glance.</b><br>
+  Timetables, stops and trips for the whole of Lazio, Italy, saved on your phone and always at hand.
+</p>
 
-## Data pipeline
+<p align="center">
+  <a href="https://nikthewik.github.io/bustard/"><b>Open Bustard</b></a> &nbsp;|&nbsp;
+  <a href="#install-it">Install it</a> &nbsp;|&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;|&nbsp;
+  <a href="#development">Development</a>
+</p>
 
-`pipeline/` contains `bustard-gtfs`, a Rust CLI that downloads the Cotral GTFS feed, validates it
-and converts it into compact JSON files. The `GTFS data` workflow runs it daily and publishes the
-files to the `data` branch. See [pipeline/README.md](pipeline/README.md) for the output format.
-## App (PWA)
+# Bustard
 
-Stack: Vite + React + TypeScript, `vite-plugin-pwa` (Workbox) per il service worker, Dexie per IndexedDB, Leaflet + OpenStreetMap per la mappa, react-icons (Ionicons) per le icone. Interfaccia in italiano.
+Bustard is a **progressive web app** (PWA) for looking up Cotral bus times and trips in Lazio, Italy.
+
+- **Cross-platform:** it runs in the browser on iPhone, Android and computers, and installs like any other app.
+- **Offline:** after the first download, the timetables are always with you, even without a connection.
+- **Free:** no ads and no sign-up.
+
+The interface is in Italian.
+
+### Why "Bustard"?
+
+It's a play on words. Said out loud, it sounds a lot like "bastard". Read it as **bus** + **tard**, and you get a bus and an *otarda*, the Italian name of a large bird that English speakers call, of all things, a bustard.
+
+Hence the mascot: an *otarda* at the wheel of a bus.
+
+### Why another bus app?
+
+I was tired of the constant shortcomings of the official app, and of third-party apps so full of ads that something as simple as checking a bus time becomes impossible. So I made one that simply shows you the times.
+
+> Bustard is not an official Cotral app. It shows scheduled times and does not account for delays.
+
+## Take the tour
+
+Four tabs at the bottom, **Home**, **Mappa**, **Cerca** and **Preferiti**, take you everywhere.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Home, with a card for the bus leaving in 3 minutes" width="32%">
+  <img src="docs/screenshots/popup.png" alt="A stop open on the map, with buttons for departures and renaming" width="32%">
+  <img src="docs/screenshots/search.png" alt="Search results from Roma Anagnina to Sora" width="32%">
+</p>
+
+### Home: which bus can I catch?
+
+Share your position and Bustard finds the next buses around you, weighing the wait against the walk. Each card tells you:
+
+- how long until the bus leaves, and from which stop;
+- how far you have to walk, and when to set off;
+- where the trip starts and ends, and whether it takes the motorway.
+
+**Swipe the cards** to see the following buses. Tap one to open the whole trip, or use its buttons to see the stop on the map (*Dov'è la fermata*) and its full timetable (*Tutti gli orari*).
+
+Prefer not to share your position? Save some favorite stops, and Home shows their departures instead.
+
+### Mappa: where is the stop?
+
+Every Cotral stop is on the map. From afar, stops are grouped into numbered circles: tap one to zoom in.
+
+Tap a stop to see its next departures, save it with the star or give it a name. Your favorites stay visible at every zoom level, as yellow stars.
+
+### Cerca: how do I get there?
+
+Pick where you leave from and where you're going: you can type a town, a street or a name you saved. Once you've chosen the first stop, Bustard only suggests the ones you can reach **without changing bus**.
+
+Results show departure, arrival, duration and line. Change date and time, swap the two stops with one tap, or star the journey to keep it. Recent searches are one tap away.
+
+<p align="center">
+  <img src="docs/screenshots/trip.png" alt="A trip with its timeline, where to board and where to get off" width="32%">
+  <img src="docs/screenshots/stop.png" alt="Departures from a stop, with a switch between the two sides of the road" width="32%">
+  <img src="docs/screenshots/favorites.png" alt="Favorite stops named Lavoro and Università, and a saved journey" width="32%">
+</p>
+
+### The trip, stop by stop
+
+Tap any trip to follow it along a timeline. A yellow dot marks where to **get on**, and a blue line leads to where you **get off**.
+
+Trips that take the motorway carry a green sign with its name, like **A1** or **A24**. Cotral's data doesn't include this: Bustard works it out by comparing each route with OpenStreetMap.
+
+### The stop, day by day
+
+All the departures from a stop, today or on any date covered by the timetable.
+
+Stops on the two sides of a road share the same name, and it's easy to wait on the wrong one. Bustard puts them side by side as *Questa fermata* and *Fermata opposta*, and tells you where each one goes.
+
+### Preferiti: your stops, your names
+
+Call a stop *Casa*, *Lavoro* or *Università*, and that name appears everywhere: on Home, on the map and in search. Journeys can be saved too.
+
+Favorites and searches stay on your device. They survive timetable updates, which arrive on their own.
+
+## Install it
+
+Bustard is a web app, so there's no store to go through.
+
+- **iPhone:** open [Bustard](https://nikthewik.github.io/bustard/) in Safari, tap *Share*, then *Add to Home Screen*.
+- **Android:** open it in Chrome, then choose *Install app* or *Add to Home screen* from the menu.
+
+The first launch downloads the timetables. After that, only map tiles need a connection, except for areas you viewed recently. Dark mode follows your phone's settings.
+
+## How it works
+
+1. A GitHub Action runs every day. The Rust CLI in `pipeline/` downloads the Cotral GTFS feed, validates it and converts it into compact files, published on the `data` branch when they change.
+2. The app checks `meta.json` at startup and when the device comes back online. If `data_version` has changed, it downloads all the timetables in one compressed file, `bundle.ndjson.gz`.
+3. The timetables are saved in IndexedDB. New ones replace the old ones only once the download is complete.
+
+The output format is described in [pipeline/README.md](pipeline/README.md).
+
+## Development
+
+The app uses React, TypeScript and Vite, with `vite-plugin-pwa` (Workbox) for the service worker, Dexie for IndexedDB and Leaflet for the map. CI runs on Node.js 22.
 
 ```bash
 npm install
-npm run dev        # sviluppo (service worker disattivato)
-npm run build      # build di produzione in dist/
-npm run preview    # serve dist/ su http://localhost:4173: qui la PWA è installabile e funziona offline
+npm run dev        # development server, without the service worker
+npm run lint       # oxlint
+npm run build      # type-check and production build in dist/
+npm run preview    # serve dist/ on http://localhost:4173, where the PWA can be installed and works offline
 ```
 
-### Dati
+By default the app uses the invented sample data in `public/sample-data/`. To use the real timetables, set `VITE_GTFS_BASE_URL`, either in a git-ignored `.env.local` file or on the command line:
 
-L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica in `pipeline/README.md`) e li salva in IndexedDB. A ogni avvio, e quando il dispositivo torna online, scarica `meta.json`; se `data_version` è cambiata scarica `bundle.ndjson.gz`, un unico file compresso con tutti gli orari, altrimenti usa i dati locali. I nuovi orari sostituiscono i vecchi solo a scaricamento completato. Se `meta.json` non indica un bundle (dati di esempio), l'app legge i file separati.
+```bash
+VITE_GTFS_BASE_URL=https://raw.githubusercontent.com/nikthewik/bustard/data/ npm run dev
+```
 
-- Senza configurazione usa i **dati di esempio** in `public/sample-data/` (fermate e orari inventati, rigenerabili con `npm run sample-data`).
-- Per i dati reali: `VITE_GTFS_BASE_URL=https://raw.githubusercontent.com/nikthewik/bustard/data/ npm run build`
+Two scripts regenerate committed files:
 
-### Struttura
+- `npm run sample-data` rebuilds the sample data.
+- `npm run generate-pwa-assets` rebuilds the PNG and ICO icons from `public/favicon.svg`, `public/icon.svg` (iOS) and `public/maskable-icon.svg` (Android).
+
+To work on the pipeline you need a stable Rust toolchain:
+
+```bash
+cd pipeline
+cargo test --locked
+cargo run --release -- --out dist
+```
+
+### Project structure
 
 ```
 src/
-  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), corse vicine, fermate unite (groups.ts), nomi, preferiti
-  pages/       HomePage (prossimo bus vicino), MapPage (mappa fermate), SearchPage (cerca corsa), FavoritesPage, StopPage, TripPage
-  components/  StopPicker, TripRow, CardDeck, MotorwayBadge, RenameDialog, StopTitle, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
+  pages/        Home, map, search, favorites, stop and trip pages
+  components/   shared UI components
+  data/         IndexedDB schema, importer, queries and hooks
+  index.css     design tokens and all the styles
+pipeline/       Rust CLI that converts the GTFS feed
+scripts/        sample data generator
+public/         icons and sample data
+docs/           README images
 ```
 
-Icone PWA generate da `public/favicon.svg`, `public/icon.svg` (iOS) e `public/maskable-icon.svg` (Android) con `npm run generate-pwa-assets`.
+## Branches and deployment
 
-### Pubblicazione
+Work happens on `develop` and reaches `main` through a pull request, which runs the lint, build and pipeline tests.
 
-Il workflow `Deploy to GitHub Pages` compila l'app e la pubblica su <https://nikthewik.github.io/bustard/> a ogni push su `main`. In locale la stessa build si ottiene con `BASE_PATH=/bustard/ npm run build`. Gli orari si aggiornano da soli dal branch `data`, senza un nuovo deploy.
+A push to `main` deploys the app to GitHub Pages, unless it only changes the pipeline or Markdown files. Timetable updates come from the `data` branch and don't need a new deploy.
+
+## Data and license
+
+- Timetables: Cotral S.p.A. The feed has no explicit license.
+- Map and motorway geometry: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- Code: [MIT License](LICENSE).
