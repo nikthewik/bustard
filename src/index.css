@@ -125,7 +125,7 @@ svg { flex: none; }
 .notice h3 { display: flex; align-items: center; gap: 0.45rem; font-size: 1.1rem; }
 .notice h3 svg { color: var(--tint); font-size: 1.35rem; }
 .notice p { color: var(--muted); }
-.next-bus + .notice { margin-top: 1rem; }
+.deck-wrap + .notice { margin-top: 1rem; }
 
 .list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .list > li + li::before { content: ''; display: block; height: 0.5px; margin-left: 1rem; background: var(--separator); }
@@ -151,6 +151,34 @@ li.row { gap: 0; padding: 0 0.35rem 0 0; }
 .details dt { display: flex; align-items: center; gap: 0.35rem; }
 .details dd { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Cartello autostradale: verde con A bianca */
+.motorway-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.45rem; border-radius: 6px; background: #00713a; color: #fff; font-size: 0.8rem; font-weight: 800; white-space: nowrap; vertical-align: middle; }
+.motorway-badge svg { font-size: 0.95rem; }
+.next-bus .motorway-badge { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55); }
+.next-bus .motorway-badge svg { width: 1em; height: 1em; color: #fff; }
+.next-bus .motorway-badge { margin-left: 0.3rem; }
+
+.text-button { min-height: 44px; padding: 0 0.25rem; border: 0; background: none; color: var(--tint); font-weight: 600; white-space: nowrap; }
+button.row-link { display: flex; align-items: center; gap: 0.8rem; border: 0; background: none; text-align: left; }
+.row-icon { font-size: 1.35rem; color: var(--muted); }
+li.row .icon-button { color: var(--muted); }
+li.row .icon-button.active { color: var(--star); }
+
+/* Da quale lato della strada */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.segments { display: flex; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: var(--fill); }
+.segments label { position: relative; flex: 1; display: flex; cursor: pointer; }
+.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments span { flex: 1; display: grid; place-items: center; min-height: 40px; padding: 0.25rem 0.4rem; border-radius: 9px; font-size: 0.9rem; font-weight: 600; text-align: center; }
+.segments input:checked + span { background: var(--cotral); color: #fff; }
+.segments input:focus-visible + span { outline: 3px solid var(--tint); outline-offset: 2px; }
+.segments label:last-child input:checked + span { background: var(--signal); color: #000; }
+.side-note { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.7rem 0; padding: 0.3rem 0.2rem 0.3rem 0.8rem; border-left: 4px solid var(--cotral); }
+.side-note.other { border-color: var(--signal); }
+.side-note strong, .side-note span { display: block; }
+.side-note span { font-size: 0.875rem; color: var(--muted); }
+@media (prefers-color-scheme: dark) { .side-note:not(.other) { border-color: #4f8fc9; } .segments label:first-of-type input:checked + span { background: #1c5f9c; } }
+
 /* Campi */
 .fields { margin-bottom: 1rem; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 50px; margin-left: 1rem; padding: 0.3rem 1rem 0.3rem 0; }
@@ -175,19 +203,37 @@ li.row { gap: 0; padding: 0 0.35rem 0 0; }
 .stop-picker input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .suggestions { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; max-height: 20rem; overflow: auto; margin: 0; padding: 0; list-style: none; background: var(--surface); border: 0.5px solid var(--separator); border-radius: 14px; box-shadow: 0 12px 36px rgb(0 0 0 / 0.25); }
 .suggestions.none { padding: 0.9rem 1rem; color: var(--muted); }
+.suggestions-title { padding: 0.7rem 1rem 0.55rem; font-size: 0.8rem; color: var(--muted); }
 .suggestions li + li { border-top: 0.5px solid var(--separator); }
 .suggestions button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.65rem 1rem; border: 0; background: none; text-align: left; }
 .suggestions button:hover { background: var(--fill); }
 
+/* Pila di corse: le card dietro sporgono in basso, quella sfogliata esce a sinistra */
+.deck { --dx: 0px; --peek: 13px; display: grid; padding-bottom: calc(var(--peek) * var(--behind)); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: padding 300ms; }
+.deck-card { grid-area: 1 / 1; display: flex; min-width: 0; transform-origin: bottom center; transform: translateY(calc(var(--peek) * var(--depth))) scale(calc(1 - 0.05 * var(--depth))); transition: transform 380ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 250ms; }
+.deck-card[style*='--depth: 3'], .deck-card[style*='--depth:3'] { opacity: 0; }
+.deck-card.front { transform: translateX(var(--dx)); cursor: grab; }
+/* Una card già vista rientra solo trascinando verso destra */
+.deck-card.gone { transform: translateX(calc(-100% - 2rem)); }
+.deck-card.previous { transform: translateX(calc(-100% - 2rem + max(0px, var(--dx)))); }
+.dragging .deck-card { transition: none; }
+.dragging .front { cursor: grabbing; }
+.deck-nav { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; }
+.deck-nav .icon-button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
+.deck-dots { display: flex; gap: 0.45rem; }
+.deck-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.4; transition: opacity 200ms; }
+.deck-dots i.active { background: var(--tint); opacity: 1; }
+
 /* Prossimo bus: il cartello della fermata */
-.next-bus { overflow: hidden; border-radius: 22px; background: var(--cotral); color: #fff; }
+.next-bus { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: color-mix(in srgb, var(--cotral), #86aed3 calc(var(--depth, 0) * 28%)); color: #fff; box-shadow: 0 1px 10px rgb(0 0 0 / 0.22); transition: background 300ms; }
+.next-bus-main { flex: 1; }
 .next-bus a:focus-visible { outline-color: var(--signal); outline-offset: -4px; border-radius: 22px; }
 .next-bus-main { display: block; padding: 1.15rem 1.15rem 0.5rem; color: inherit; text-decoration: none; }
 .next-bus-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
 .countdown { font-size: 2.15rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .departs { margin-top: 0.3rem; font-size: 1.05rem; }
 .departs time { font-weight: 700; }
-.next-bus .route-badge { padding: 0.3rem 0.6rem; border-radius: 8px; background: #fff !important; color: var(--cotral) !important; font-size: 1rem; box-shadow: none; }
+.next-bus-main .route-badge { padding: 0.3rem 0.6rem; border-radius: 8px; background: #fff !important; color: var(--cotral) !important; font-size: 1rem; box-shadow: none; }
 
 .route-line { --rail: 3.9rem; position: relative; margin: 1.2rem 0 0.4rem; padding: 0; list-style: none; }
 .route-line li { position: relative; display: grid; grid-template-columns: 2.9rem 1fr; gap: 2rem; padding-bottom: 0.95rem; color: #cfe0f0; }
@@ -216,9 +262,10 @@ li.row { gap: 0; padding: 0 0.35rem 0 0; }
 
 /* Fermate di una corsa */
 .timeline { --rail: 4.9rem; list-style: none; margin: 0; padding: 0.4rem 1rem; }
-.timeline li { position: relative; display: grid; grid-template-columns: 3rem 1fr; gap: 2rem; }
+.timeline li { position: relative; display: grid; grid-template-columns: 3rem 1fr auto; column-gap: 2rem; align-items: start; }
 .timeline .time { padding: 0.65rem 0; font-size: 1rem; font-weight: 600; min-width: 0; }
 .timeline a { padding: 0.65rem 0; color: inherit; text-decoration: none; }
+.timeline .icon-button { padding: 0; margin-left: -1.5rem; color: var(--tint); }
 .timeline small { display: block; color: var(--star); font-weight: 600; }
 .timeline li::before { content: ''; position: absolute; left: calc(var(--rail) - 1rem - 1.5px); top: 0; bottom: 0; width: 3px; background: var(--tint); }
 .timeline li:first-child::before { top: 1.25rem; }
@@ -246,6 +293,10 @@ li.row { gap: 0; padding: 0 0.35rem 0 0; }
 .stop-popup { display: grid; gap: 0.5rem; width: 14rem; }
 .stop-popup-head { display: flex; align-items: flex-start; padding-right: 0.75rem; }
 .leaflet-container .stop-popup a.button { color: var(--on-tint); }
+
+.map .leaflet-overlay-pane { transition: opacity 180ms ease-out; }
+.map.flying .leaflet-overlay-pane { opacity: 0; transition-duration: 60ms; }
+.leaflet-marker-icon.stop-opened { border-radius: 50%; border: 3px solid #fff; background: #003c71; box-shadow: 0 0 0 3px #f5b700, 0 2px 6px rgb(0 0 0 / 0.4); }
 
 /* Finestra di dialogo */
 dialog.alert { width: min(20rem, calc(100vw - 3rem)); margin-top: 18vh; padding: 0; border: 0; border-radius: 18px; background: var(--surface); color: var(--text); text-align: center; overscroll-behavior: contain; }

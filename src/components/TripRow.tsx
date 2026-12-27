@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { IoChevronForward } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
-import { motorwayInfo } from '../data/names'
 import type { Route, Trip } from '../data/types'
+import { MotorwayBadge } from './MotorwayBadge'
 import { RouteBadge } from './RouteBadge'
 
 interface Props {
@@ -17,7 +17,6 @@ interface Props {
 
 /** Riga di un elenco di corse: ora, destinazione, linea e autostrada */
 export function TripRow({ trip, route, stopId, time, title, detail, aside }: Props) {
-  const motorway = motorwayInfo(trip)
   return (
     <li>
       <Link
@@ -30,7 +29,7 @@ export function TripRow({ trip, route, stopId, time, title, detail, aside }: Pro
           {detail && <span className="secondary">{detail}</span>}
           <span className="tags">
             <RouteBadge route={route} />
-            {motorway?.uses && <span className="secondary">{motorway.label}</span>}
+            <MotorwayBadge trip={trip} />
           </span>
         </span>
         {aside && <span className="aside">{aside}</span>}

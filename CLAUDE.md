@@ -27,6 +27,10 @@ cargo run --release -- --input feed.zip --out dist   # without --input it downlo
 
 Build-time env vars: `VITE_GTFS_BASE_URL` selects the data source (e.g. `https://raw.githubusercontent.com/nikthewik/bustard/data/`); unset means the sample data. A git-ignored `.env.local` may set it, so check there before assuming which data the dev server shows. `BASE_PATH=/bustard/` is for GitHub Pages.
 
+## Branches
+
+`develop` is the working branch: make and test changes there. Merge into `main` only when the user confirms, because every push to `main` deploys the app to GitHub Pages (`.github/workflows/pages.yml`).
+
 ## Data flow
 
 1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
@@ -53,6 +57,7 @@ The format is specified in `pipeline/README.md` and implemented in several place
 - Route ids are not safe file names: use the route's `file` field for `routes/<file>.json`.
 - Cotral omits the headsign; `queries.ts` falls back to the name of the trip's last stop.
 - Raw stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel`/`parseStopName`/`routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
+- Cotral lists each side of a road as its own stop, with the same name and a different code. `src/data/groups.ts` treats same-named stops within 150 m as one: search, departures and journeys work on the whole group (`stopGroup`), while results carry the exact `stop` to board at. Favorites and nicknames belong to the single saved stop, never to the opposite one, and the map keeps stops separate.
 - The feed does not say whether a trip uses the motorway. `pipeline/src/motorway.rs` works it out by matching shapes with OpenStreetMap geometry (`pipeline/data/motorways.json`) and exports a `motorways` list per trip: `[]` means none, `null` or missing means unknown, and the UI then shows nothing.
 - `src/data/nearby.ts` picks the Home trips by waiting time plus walking time. It works with absolute timestamps and also checks yesterday's service, for trips after midnight.
 - Cotral publishes no explicit license: keep the "Dati: Cotral S.p.A." credit (Home footer) and don't present the data as official.
@@ -62,5 +67,7 @@ The format is specified in `pipeline/README.md` and implemented in several place
 - UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments, docs) is in English.
 - The app uses `HashRouter`. Ids in links go through `encodeURIComponent`.
 - Icons come from `react-icons` (`io5` first, outline by default and filled when active). Colors are CSS variables at the top of `src/index.css`, with a dark variant for each.
+- Going back must restore the page as the user left it. Keep page state (search fields, date, side of the road) in the URL with `setParams(..., { replace: true })`; `src/useScrollMemory.ts` restores the scroll position per URL, and `MapPage` keeps its view and open stop in the module-level `saved` object.
+- Motorway trips are marked with `MotorwayBadge` (green, with the road name, e.g. "A24", or "AUTOSTRADA" if unknown).
 - `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; don't import Leaflet elsewhere.
 - The service worker precaches only the app shell (plus a limited OSM tile cache). Timetables belong in IndexedDB, not in Workbox caches.

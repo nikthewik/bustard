@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { IoLocate, IoLocationSharp, IoMapOutline, IoSearch, IoTimeOutline, IoWalk } from 'react-icons/io5'
 import { MdOutlineAltRoute } from 'react-icons/md'
 import { Link } from 'react-router-dom'
+import { CardDeck } from '../components/CardDeck'
+import { MotorwayBadge } from '../components/MotorwayBadge'
 import { RouteBadge } from '../components/RouteBadge'
 import { TripRow } from '../components/TripRow'
 import { db } from '../data/db'
@@ -35,6 +37,13 @@ function walkAdvice(next: NextTrip, now: number): string | undefined {
   const spare = minutesUntil(next.departure - next.walk * 1000, now)
   const advice = spare < 2 ? 'parti adesso' : `parti entro ${formatMinutes(spare)}`
   return `${formatDistance(next.distance)} a piedi, ${advice}`
+}
+
+const WHERE: Record<NextTrip['relation'], string> = {
+  first: '',
+  same: '',
+  opposite: ', alla fermata opposta',
+  other: ', a un\'altra fermata vicina',
 }
 
 function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: number; nicknames: Nicknames }) {
@@ -70,7 +79,7 @@ function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: number; ni
             <time>{formatClock(next.departure)}</time>
             <span>
               <strong>{stopLabel(stop, nicknames)}</strong>
-              <small>Sali qui{startsHere && ', è il capolinea di partenza'}</small>
+              <small>Sali qui{WHERE[next.relation]}{startsHere && ', capolinea di partenza'}</small>
             </span>
           </li>
           {destination && (
@@ -92,7 +101,7 @@ function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: number; ni
         {motorway && (
           <li>
             <MdOutlineAltRoute aria-hidden="true" />
-            {motorway.label}
+            <span>{motorway.uses ? <>Fa l&apos;autostrada <MotorwayBadge trip={trip} /></> : motorway.label}</span>
           </li>
         )}
         <li>
@@ -134,6 +143,11 @@ const LOCATION_HELP: Partial<Record<PositionStatus, { title: string; text: strin
   },
 }
 
+const tripKey = (t: NextTrip) => `${t.trip.id}-${t.departure}`
+
+/** Card lasciata davanti, per ritrovarla tornando in Home */
+let savedCard: string | undefined
+
 export default function HomePage({ syncing }: { syncing: boolean }) {
   const now = useNow()
   const minute = Math.floor(now / 60_000)
@@ -143,15 +157,22 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
 
   const trips = useLiveQuery(async () => {
     const at = Date.now()
-    if (position) return { near: true, list: await nearbyTrips(position, at) }
-    return { near: false, list: await favoriteTrips(at) }
+    if (position) return { near: true, ...(await nearbyTrips(position, at)) }
+    return { near: false, ...(await favoriteTrips(at)) }
   }, [position?.lat, position?.lon, minute])
 
   // Finché si cerca la posizione non mostriamo le preferite, che sparirebbero subito dopo
   const waiting = status === 'checking' || status === 'locating'
   const ready = trips && !waiting && trips.near === !!position
-  const list = ready ? trips.list.filter((t) => t.departure >= now - 30_000) : []
-  const [next, ...others] = list
+  const notGone = (t: NextTrip) => t.departure >= now - 30_000
+  const cards = ready ? trips.cards.filter(notGone) : []
+  const later = ready ? trips.later.filter(notGone) : []
+  const next = cards.length > 0
+  const [currentCard, setCurrentCard] = useState(savedCard)
+  const showCard = (key: string | undefined) => {
+    savedCard = key
+    setCurrentCard(key)
+  }
   const help = LOCATION_HELP[status]
 
   return (
@@ -165,7 +186,11 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
         )}
       </div>
 
-      {next && <NextBusCard next={next} now={now} nicknames={nicknames} />}
+      {next && (
+        <CardDeck items={cards} itemKey={tripKey} current={currentCard} onChange={showCard}>
+          {(t) => <NextBusCard next={t} now={now} nicknames={nicknames} />}
+        </CardDeck>
+      )}
 
       {!next && !help && (
         <div className="card notice" role="status">
@@ -206,13 +231,13 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
         </div>
       )}
 
-      {others.length > 0 && (
+      {later.length > 0 && (
         <>
-          <h3 className="list-title">Subito dopo</h3>
+          <h3 className="list-title">Altre partenze</h3>
           <ul className="list">
-            {others.map((t) => (
+            {later.map((t) => (
               <TripRow
-                key={`${t.trip.id}-${t.departure}`}
+                key={tripKey(t)}
                 trip={t.trip}
                 route={t.route}
                 stopId={t.stop.id}

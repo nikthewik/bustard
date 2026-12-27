@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { IoMapOutline } from 'react-icons/io5'
 import { MdOutlineAltRoute } from 'react-icons/md'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { MotorwayBadge } from '../components/MotorwayBadge'
 import { RouteBadge } from '../components/RouteBadge'
 import { useNicknames } from '../data/favorites'
 import { motorwayInfo, routeName, stopLabel } from '../data/names'
@@ -49,7 +51,9 @@ export default function TripPage() {
             <dt>
               <MdOutlineAltRoute aria-hidden="true" /> Autostrada
             </dt>
-            <dd>{motorway.label}</dd>
+            <dd>
+              {motorway.uses ? <MotorwayBadge trip={trip} /> : motorway.label}
+            </dd>
           </div>
         )}
         <div>
@@ -67,6 +71,16 @@ export default function TripPage() {
               {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
               {i === boardingIndex && <small>Sali qui</small>}
             </Link>
+            {i === boardingIndex && s.stop?.lat != null && (
+              <Link
+                to={`/mappa?fermata=${encodeURIComponent(s.stop_id)}`}
+                className="icon-button"
+                aria-label="Mostra sulla mappa dove salire"
+                title="Dove salire"
+              >
+                <IoMapOutline aria-hidden="true" />
+              </Link>
+            )}
           </li>
         ))}
       </ol>

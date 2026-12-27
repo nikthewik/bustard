@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { favoriteId, renameStop, useFavorite } from '../data/favorites'
-import { db } from '../data/db'
+import { removeFavorite, renameStop, useFavorite } from '../data/favorites'
 import { stopLabel } from '../data/names'
 import type { Stop } from '../data/types'
 
@@ -53,7 +52,7 @@ export function RenameDialog({ stop, onClose }: { stop: Stop; onClose: () => voi
             type="button"
             className="destructive"
             onClick={() => {
-              void db.favorites.delete(favoriteId('stop', stop.id))
+              void removeFavorite('stop', stop.id)
               ref.current?.close()
             }}
           >

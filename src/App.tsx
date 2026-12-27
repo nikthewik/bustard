@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { IoChevronBack, IoHome, IoHomeOutline, IoMap, IoMapOutline, IoSearch, IoSearchOutline, IoStar, IoStarOutline } from 'react-icons/io5'
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { DataStatusBar } from './components/DataStatusBar'
@@ -9,6 +9,7 @@ import HomePage from './pages/HomePage'
 import SearchPage from './pages/SearchPage'
 import StopPage from './pages/StopPage'
 import TripPage from './pages/TripPage'
+import { useScrollMemory } from './useScrollMemory'
 
 // Leaflet è la dipendenza più pesante: caricata solo quando serve la mappa
 const MapPage = lazy(() => import('./pages/MapPage'))
@@ -43,13 +44,14 @@ function Header() {
 
 export default function App() {
   const sync = useDataSync()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const main = useRef<HTMLElement>(null)
 
-  useEffect(() => {
-    // Senza graffe l'effect restituirebbe la Promise di scrollTo (browser recenti)
-    void main.current?.scrollTo(0, 0)
-  }, [pathname])
+  useScrollMemory(main)
+
+  // La tab Cerca riapre l'ultima ricerca; la mappa ricorda da sola la sua posizione
+  const [lastSearch, setLastSearch] = useState('')
+  if (pathname === '/cerca' && search !== lastSearch) setLastSearch(search)
 
   return (
     <div className="app">
@@ -75,7 +77,18 @@ export default function App() {
       </main>
       <nav className="tab-bar" aria-label="Navigazione principale">
         {TABS.map(({ to, label, icon: Icon, activeIcon: ActiveIcon }) => (
-          <NavLink key={to} to={to} end={to === '/'}>
+          <NavLink
+            key={to}
+            to={to === '/cerca' ? to + lastSearch : to}
+            end={to === '/'}
+            state={{ restore: true }}
+            onClick={(e) => {
+              // Come in iOS: toccando la tab già aperta si torna in cima
+              if (pathname !== to) return
+              e.preventDefault()
+              void main.current?.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          >
             {({ isActive }) => (
               <>
                 {isActive ? <ActiveIcon aria-hidden="true" /> : <Icon aria-hidden="true" />}

@@ -42,12 +42,20 @@ export function stopLabel(stop: Stop, nicknames?: Nicknames): string {
   return place ? `${place}, ${title}` : title
 }
 
+/** "Fermata f3583", per distinguere i lati della strada quando le corse partono da più di uno */
+export function sideLabel(stop: Stop, all: { stop: Stop }[]): string | undefined {
+  if (all.every((d) => d.stop.id === all[0].stop.id)) return undefined
+  return `Fermata ${parseStopName(stop).code ?? stop.id}`
+}
+
 export function routeName(route?: Route): string | undefined {
   return route?.long_name?.replace(/\s*#.*$/, '')
 }
 
 export interface MotorwayInfo {
   uses: boolean
+  /** testo del cartello: "A24", "A1 A24" o "AUTOSTRADA" se il nome non è noto */
+  sign: string
   label: string
 }
 
@@ -56,6 +64,9 @@ export function motorwayInfo(trip: Trip): MotorwayInfo | undefined {
   if (!trip.motorways) return undefined
   const names = [...new Set(trip.motorways.map((m) => (m === 'A1dir' ? 'A1' : m)))]
   const roads = names.filter((m) => m !== 'A90')
-  if (roads.length) return { uses: true, label: `Fa l'autostrada ${roads.join(' e ')}` }
-  return { uses: false, label: names.length ? 'Niente autostrada, solo GRA' : "Non fa l'autostrada" }
+  if (roads.length) {
+    const known = roads.filter((m) => /^A\d+$/.test(m))
+    return { uses: true, sign: known.join(' ') || 'AUTOSTRADA', label: `Fa l'autostrada ${known.join(' e ')}`.trim() }
+  }
+  return { uses: false, sign: '', label: names.length ? 'Niente autostrada, solo GRA' : "Non fa l'autostrada" }
 }

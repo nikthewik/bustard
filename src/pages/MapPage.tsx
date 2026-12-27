@@ -1,15 +1,16 @@
 import 'leaflet/dist/leaflet.css'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { divIcon, type Map as LeafletMap } from 'leaflet'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { IoLocate } from 'react-icons/io5'
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
 import { RenameDialog } from '../components/RenameDialog'
 import { StopTitle } from '../components/StopTitle'
 import { db } from '../data/db'
 import { useNicknames } from '../data/favorites'
+import { isSameStop } from '../data/groups'
 import { stopLabel } from '../data/names'
 import type { Stop } from '../data/types'
 
@@ -18,6 +19,8 @@ const LAZIO_CENTER: [number, number] = [41.9, 12.65]
 const MAX_MARKERS = 600
 /** Lato in pixel dei riquadri usati per raggruppare */
 const GROUP_SIZE = 80
+/** Abbastanza vicino da distinguere i due lati della strada */
+const STOP_ZOOM = 18
 
 interface StopGroup {
   key: string
@@ -49,9 +52,48 @@ const favoriteIcon = divIcon({
   iconSize: [30, 30],
 })
 
-function StopPopup({ stop, nickname, onRename }: { stop: Stop; nickname?: string; onRename: (stop: Stop) => void }) {
+/** Vista e fermata aperta, per ritrovare la mappa com'era tornando da un'altra pagina */
+const saved: { center: [number, number]; zoom: number; openId?: string; focusedKey?: string } = {
+  center: LAZIO_CENTER,
+  zoom: 9,
+}
+
+/** Avvicina la mappa a una fermata; da più vicino resta allo zoom scelto dall'utente */
+function zoomToStop(map: LeafletMap, stop: Stop) {
+  // Durante l'animazione Leaflet ingrandisce il disegno già fatto, pallini compresi: lo nascondiamo
+  // e lasciamo solo i marcatori, che mantengono la loro dimensione
+  const container = map.getContainer()
+  container.classList.add('flying')
+  map.once('moveend', () => requestAnimationFrame(() => container.classList.remove('flying')))
+  const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  map.flyTo([stop.lat!, stop.lon!], Math.max(map.getZoom(), STOP_ZOOM), { animate, duration: 0.7 })
+}
+
+const openedIcon = divIcon({ className: 'stop-opened', iconSize: [22, 22] })
+
+function SaveView() {
+  useMapEvents({
+    moveend: (e) => {
+      const map = e.target as LeafletMap
+      const { lat, lng } = map.getCenter()
+      saved.center = [lat, lng]
+      saved.zoom = map.getZoom()
+    },
+  })
+  return null
+}
+
+interface PopupProps {
+  stop: Stop
+  onClose: (stop: Stop) => void
+  onRename: (stop: Stop) => void
+}
+
+/** Un solo riquadro, fuori dai marcatori: resta aperto anche quando questi vengono ridisegnati */
+function StopPopup({ stop, onClose, onRename }: PopupProps) {
+  const nickname = useNicknames().get(stop.id)
   return (
-    <Popup>
+    <Popup position={[stop.lat!, stop.lon!]} offset={[0, -8]} autoPan={false} eventHandlers={{ remove: () => onClose(stop) }}>
       <div className="stop-popup">
         <div className="stop-popup-head">
           <StopTitle stop={stop} nickname={nickname} showCode />
@@ -69,16 +111,36 @@ function StopPopup({ stop, nickname, onRename }: { stop: Stop; nickname?: string
 }
 
 /** Fermate preferite: sempre visibili, anche quando le altre sono raggruppate */
-function FavoritesLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: Stop) => void }) {
+function FavoritesLayer({ stops, focused, onOpen }: { stops: Stop[]; focused?: Stop; onOpen: (stop: Stop) => void }) {
+  const map = useMap()
   const nicknames = useNicknames()
+  // Il nome non deve coprire la fermata opposta, se è quella richiesta
+  const isAbove = (s: Stop) => !!focused && focused.id !== s.id && isSameStop(focused, s) && focused.lat! < s.lat!
   return stops.map((s) => (
-    <Marker key={s.id} position={[s.lat!, s.lon!]} icon={favoriteIcon} title={stopLabel(s, nicknames)} zIndexOffset={1000}>
+    <Marker
+      key={s.id}
+      position={[s.lat!, s.lon!]}
+      icon={favoriteIcon}
+      title={stopLabel(s, nicknames)}
+      zIndexOffset={1000}
+      eventHandlers={{
+        click: () => {
+          onOpen(s)
+          zoomToStop(map, s)
+        },
+      }}
+    >
       {nicknames.has(s.id) && (
-        <Tooltip permanent direction="bottom" offset={[0, 14]} className="stop-name">
+        <Tooltip
+          key={isAbove(s) ? 'top' : 'bottom'}
+          permanent
+          direction={isAbove(s) ? 'top' : 'bottom'}
+          offset={[0, isAbove(s) ? -14 : 14]}
+          className="stop-name"
+        >
           {nicknames.get(s.id)}
         </Tooltip>
       )}
-      <StopPopup stop={s} nickname={nicknames.get(s.id)} onRename={onRename} />
     </Marker>
   ))
 }
@@ -86,15 +148,19 @@ function FavoritesLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: S
 /** Centra la mappa sulla fermata indicata da ?fermata=… */
 function FocusStop({ stop }: { stop: Stop }) {
   const map = useMap()
+  const { key } = useLocation()
   useEffect(() => {
-    map.setView([stop.lat!, stop.lon!], 17)
-  }, [map, stop.lat, stop.lon])
+    // Tornando indietro la chiave è la stessa: resta la vista lasciata dall'utente
+    if (saved.focusedKey === key) return
+    saved.focusedKey = key
+    map.setView([stop.lat!, stop.lon!], STOP_ZOOM)
+  }, [map, key, stop.lat, stop.lon])
   return (
     <CircleMarker center={[stop.lat!, stop.lon!]} radius={18} interactive={false} pathOptions={{ color: '#f5b700', weight: 5, fill: false }} />
   )
 }
 
-function StopsLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: Stop) => void }) {
+function StopsLayer({ stops, onOpen }: { stops: Stop[]; onOpen: (stop: Stop) => void }) {
   const map = useMap()
   const [view, setView] = useState(() => ({ bounds: map.getBounds(), zoom: map.getZoom() }))
   const update = () => setView({ bounds: map.getBounds(), zoom: map.getZoom() })
@@ -120,9 +186,13 @@ function StopsLayer({ stops, onRename }: { stops: Stop[]; onRename: (stop: Stop)
       center={[s.lat!, s.lon!]}
       radius={7}
       pathOptions={{ color: '#fff', weight: 2, fillColor: '#003c71', fillOpacity: 1 }}
-    >
-      <StopPopup stop={s} onRename={onRename} />
-    </CircleMarker>
+      eventHandlers={{
+        click: () => {
+          onOpen(s)
+          zoomToStop(map, s)
+        },
+      }}
+    />
   ))
 }
 
@@ -150,23 +220,49 @@ export default function MapPage() {
   const [params] = useSearchParams()
   const focusId = params.get('fermata')
   const [renaming, setRenaming] = useState<Stop>()
+  const [openId, setOpenId] = useState(saved.openId)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  useEffect(() => {
+    saved.openId = openId
+  }, [openId])
+
+  const open = (stop: Stop) => setOpenId(stop.id)
+  const close = (stop: Stop) => {
+    // Leaflet chiude il riquadro anche quando si lascia la pagina: in quel caso va ricordato aperto
+    setTimeout(() => {
+      if (mounted.current) setOpenId((id) => (id === stop.id ? undefined : id))
+    })
+  }
   const favoriteIds = useLiveQuery(async () => new Set((await db.favorites.where('kind').equals('stop').toArray()).map((f) => f.ref)))
   const stops = useLiveQuery(() => db.stops.filter((s) => s.lat != null && s.lon != null && (s.location_type ?? 0) === 0).toArray())
-  const others = useMemo(() => stops?.filter((s) => !favoriteIds?.has(s.id)), [stops, favoriteIds])
-  const favorites = useMemo(() => stops?.filter((s) => favoriteIds?.has(s.id)), [stops, favoriteIds])
   const focused = useMemo(() => stops?.find((s) => s.id === focusId), [stops, focusId])
+  const favorites = useMemo(() => stops?.filter((s) => favoriteIds?.has(s.id)), [stops, favoriteIds])
+  const opened = useMemo(() => stops?.find((s) => s.id === openId), [stops, openId])
+  const others = useMemo(() => stops?.filter((s) => !favorites?.includes(s)), [stops, favorites])
 
   return (
     <div className="map-page">
-      <MapContainer center={LAZIO_CENTER} zoom={9} className="map" preferCanvas>
+      <MapContainer center={saved.center} zoom={saved.zoom} className="map" preferCanvas>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        {others && <StopsLayer stops={others} onRename={setRenaming} />}
-        {favorites && <FavoritesLayer stops={favorites} onRename={setRenaming} />}
+        {others && <StopsLayer stops={others} onOpen={open} />}
+        {favorites && <FavoritesLayer stops={favorites} focused={focused} onOpen={open} />}
         {focused && <FocusStop stop={focused} />}
+        {opened && !favorites?.includes(opened) && (
+          <Marker position={[opened.lat!, opened.lon!]} icon={openedIcon} interactive={false} keyboard={false} />
+        )}
+        {opened && <StopPopup key={opened.id} stop={opened} onClose={close} onRename={setRenaming} />}
+        <SaveView />
         <LocateButton />
       </MapContainer>
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}

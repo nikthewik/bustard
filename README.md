@@ -29,9 +29,9 @@ L'app legge i file pubblicati dalla GitHub Action (formato colonnare, specifica 
 
 ```
 src/
-  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), corse vicine, nomi, preferiti
+  data/        tipi, schema Dexie, importer, query (partenze, tratte, corse), corse vicine, fermate unite (groups.ts), nomi, preferiti
   pages/       HomePage (prossimo bus vicino), MapPage (mappa fermate), SearchPage (cerca corsa), FavoritesPage, StopPage, TripPage
-  components/  StopPicker, TripRow, RenameDialog, StopTitle, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
+  components/  StopPicker, TripRow, CardDeck, MotorwayBadge, RenameDialog, StopTitle, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
 ```
 
 Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`.

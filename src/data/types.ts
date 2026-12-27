@@ -123,3 +123,11 @@ export interface Favorite {
   ref: string
   created_at: number
 }
+
+export interface RecentSearch {
+  /** "da>a" */
+  id: string
+  from: string
+  to: string
+  used_at: number
+}

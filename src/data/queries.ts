@@ -1,6 +1,7 @@
 import { db } from './db'
 import { getNicknames } from './favorites'
-import { stopLabel } from './names'
+import { groupStops, stopGroup } from './groups'
+import { stopLabel, type Nicknames } from './names'
 import type { Route, RouteData, Service, Stop, Trip } from './types'
 import { toGtfsDate } from './time'
 
@@ -25,18 +26,53 @@ function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-/** Cerca per nome, codice o nome scelto dall'utente. Senza testo restituisce le fermate preferite. */
-export async function searchStops(text: string, limit = 20): Promise<Stop[]> {
+/**
+ * Fermate raggiungibili da una fermata con una corsa diretta, in un giorno qualsiasi.
+ * Comprende quelle vicine con lo stesso nome, perché la ricerca le considera insieme.
+ */
+export async function reachableStops(stopId: string): Promise<Set<string>> {
+  const from = new Set((await stopGroup(stopId)).map((s) => s.id))
+  const served = await db.stop_routes.bulkGet([...from])
+  const datas = await db.route_data.bulkGet([...new Set(served.flatMap((s) => s?.route_ids ?? []))])
+  const direct = new Set<string>()
+  for (const data of datas) {
+    for (const pattern of data?.patterns ?? []) {
+      const start = pattern.findIndex((id) => from.has(id))
+      if (start >= 0) for (const id of pattern.slice(start + 1)) direct.add(id)
+    }
+  }
+  const out = new Set<string>()
+  for (const group of groupStops(await db.stops.toArray())) {
+    if (group.some((s) => from.has(s.id)) || !group.some((s) => direct.has(s.id))) continue
+    for (const s of group) out.add(s.id)
+  }
+  return out
+}
+
+/**
+ * Cerca per nome, codice o nome scelto dall'utente. Senza testo restituisce le fermate preferite.
+ * `allowed` limita i risultati (e senza testo aggiunge ai preferiti le fermate più servite).
+ */
+export async function searchStops(text: string, limit = 20, allowed?: Set<string>): Promise<Stop[]> {
   const words = normalize(text).split(/[\s,]+/).filter(Boolean)
   const nicknames = await getNicknames()
   if (words.length === 0) {
     const favorites = await db.favorites.where('kind').equals('stop').reverse().sortBy('created_at')
-    return (await db.stops.bulkGet(favorites.slice(0, limit).map((f) => f.ref))).filter((s) => s !== undefined)
+    const saved = (await db.stops.bulkGet(favorites.map((f) => f.ref))).filter((s) => s !== undefined)
+    if (!allowed) return saved.slice(0, limit)
+    const ids = [...allowed]
+    const [stops, routes] = await Promise.all([db.stops.bulkGet(ids), db.stop_routes.bulkGet(ids)])
+    const busiest = stops
+      .flatMap((stop, i) => (stop ? [{ stop, routes: routes[i]?.route_ids.length ?? 0 }] : []))
+      .sort((x, y) => y.routes - x.routes)
+      .map((x) => x.stop)
+    const first = saved.filter((s) => allowed.has(s.id))
+    return [...first, ...oncePerGroup(busiest, nicknames).filter((s) => !first.some((f) => f.id === s.id))].slice(0, limit)
   }
 
   const found: { stop: Stop; rank: number }[] = []
   await db.stops.each((stop) => {
-    if ((stop.location_type ?? 0) !== 0) return
+    if ((stop.location_type ?? 0) !== 0 || (allowed && !allowed.has(stop.id))) return
     const nickname = nicknames.get(stop.id)
     const name = normalize(`${nickname ?? ''} ${stop.name} ${stop.code ?? ''}`)
     if (!words.every((w) => name.includes(w))) return
@@ -44,11 +80,25 @@ export async function searchStops(text: string, limit = 20): Promise<Stop[]> {
   })
   // A parità, prima le fermate servite da più linee: di solito sono i capolinea e le stazioni
   const served = await db.stop_routes.bulkGet(found.map((f) => f.stop.id))
-  return found
+  const sorted = found
     .map((f, i) => ({ ...f, routes: served[i]?.route_ids.length ?? 0 }))
     .sort((x, y) => x.rank - y.rank || y.routes - x.routes)
-    .slice(0, limit)
     .map((f) => f.stop)
+  return oncePerGroup(sorted, nicknames).slice(0, limit)
+}
+
+/**
+ * Una sola voce per gruppo: la prima, che è la più rilevante. Le fermate con un nome scelto
+ * dall'utente restano voci a sé, così il nome non sembra valere anche per quella opposta.
+ */
+function oncePerGroup(sorted: Stop[], nicknames: Nicknames): Stop[] {
+  const keep = new Set(
+    groupStops(sorted).flatMap((g) => {
+      const plain = g.find((s) => !nicknames.has(s.id))
+      return [...g.filter((s) => nicknames.has(s.id)), ...(plain ? [plain] : [])]
+    }),
+  )
+  return sorted.filter((s) => keep.has(s))
 }
 
 /** Capolinea della corsa, usato quando manca l'headsign (frequente nei dati Cotral) */
@@ -69,38 +119,51 @@ async function routesById(ids: string[]): Promise<Map<string, Route>> {
 export interface Departure {
   trip: Trip
   route?: Route
+  /** la fermata esatta da cui passa la corsa, tra quelle del gruppo */
+  stop: Stop
   headsign: string
   departure: number
 }
 
-/** Partenze da una fermata in una data, dall'orario `fromSeconds` in poi */
+const byStopId = (stops: Stop[]) => new Map(stops.map((s) => [s.id, s]))
+
+/** Linee che passano da almeno una delle fermate */
+async function routeIdsOf(stops: Stop[]): Promise<Set<string>> {
+  const served = await db.stop_routes.bulkGet(stops.map((s) => s.id))
+  return new Set(served.flatMap((s) => s?.route_ids ?? []))
+}
+
+/** Partenze da una fermata (da ogni lato della strada) in una data, dall'orario `fromSeconds` in poi */
 export async function departuresFromStop(stopId: string, date: Date, fromSeconds = 0): Promise<Departure[]> {
-  const sr = await db.stop_routes.get(stopId)
-  if (!sr) return []
+  const group = byStopId(await stopGroup(stopId))
+  const routeIds = [...(await routeIdsOf([...group.values()]))]
+  if (routeIds.length === 0) return []
   const [services, datas, routes] = await Promise.all([
     activeServices(date),
-    db.route_data.bulkGet(sr.route_ids),
-    routesById(sr.route_ids),
+    db.route_data.bulkGet(routeIds),
+    routesById(routeIds),
   ])
 
-  const hits: { trip: Trip; data: RouteData; departure: number }[] = []
+  const hits: { trip: Trip; data: RouteData; stop: Stop; departure: number }[] = []
   for (const data of datas) {
     if (!data) continue
-    const positions = data.patterns.map((p) => p.flatMap((id, i) => (id === stopId && i < p.length - 1 ? [i] : [])))
+    const positions = data.patterns.map((p) => p.flatMap((id, i) => (group.has(id) && i < p.length - 1 ? [i] : [])))
     for (const trip of data.trips) {
       if (!services.has(trip.service)) continue
       for (const i of positions[trip.pattern]) {
         const t = trip.departures[i]
-        if (t >= fromSeconds) hits.push({ trip, data, departure: t })
+        const stop = group.get(data.patterns[trip.pattern][i])!
+        if (t >= fromSeconds) hits.push({ trip, data, stop, departure: t })
       }
     }
   }
   const names = await headsigns(hits)
   return hits
     .sort((a, b) => a.departure - b.departure)
-    .map(({ trip, data, departure }) => ({
+    .map(({ trip, data, stop, departure }) => ({
       trip,
       route: routes.get(data.route_id),
+      stop,
       headsign: names.get(trip.id) ?? '',
       departure,
     }))
@@ -110,40 +173,53 @@ export interface Journey extends Departure {
   arrival: number
 }
 
-/** Corse dirette che passano da `fromId` e poi da `toId` */
+/**
+ * Corse dirette tra due fermate, da qualunque lato della strada. Se una corsa tocca più
+ * fermate dello stesso gruppo si sale all'ultima e si scende alla prima.
+ */
 export async function journeysBetween(fromId: string, toId: string, date: Date, fromSeconds = 0): Promise<Journey[]> {
-  const [a, b] = await Promise.all([db.stop_routes.get(fromId), db.stop_routes.get(toId)])
-  if (!a || !b) return []
-  const common = a.route_ids.filter((id) => b.route_ids.includes(id))
+  const [fromStops, toStops] = await Promise.all([stopGroup(fromId), stopGroup(toId)])
+  const from = byStopId(fromStops)
+  const to = byStopId(toStops)
+  if (from.has(toId)) return []
+  const [a, b] = await Promise.all([routeIdsOf(fromStops), routeIdsOf(toStops)])
+  const common = [...a].filter((id) => b.has(id))
+  if (common.length === 0) return []
   const [services, datas, routes] = await Promise.all([
     activeServices(date),
     db.route_data.bulkGet(common),
     routesById(common),
   ])
 
-  const hits: { trip: Trip; data: RouteData; departure: number; arrival: number }[] = []
+  const hits: { trip: Trip; data: RouteData; stop: Stop; departure: number; arrival: number }[] = []
   for (const data of datas) {
     if (!data) continue
+    const ends = data.patterns.map((p) => {
+      let i = p.findIndex((id) => from.has(id))
+      const j = i < 0 ? -1 : p.findIndex((id, n) => n > i && to.has(id))
+      if (j < 0) return undefined
+      for (let n = i + 1; n < j; n++) if (from.has(p[n])) i = n
+      return { i, j, stop: from.get(p[i])! }
+    })
     for (const trip of data.trips) {
-      if (!services.has(trip.service)) continue
-      const p = data.patterns[trip.pattern]
-      const i = p.indexOf(fromId)
-      const j = i < 0 ? -1 : p.indexOf(toId, i + 1)
-      if (j < 0 || trip.departures[i] < fromSeconds) continue
+      const end = ends[trip.pattern]
+      if (!end || !services.has(trip.service) || trip.departures[end.i] < fromSeconds) continue
       hits.push({
         trip,
         data,
-        departure: trip.departures[i],
-        arrival: trip.departures[j] - (trip.dwell?.[j] ?? 0),
+        stop: end.stop,
+        departure: trip.departures[end.i],
+        arrival: trip.departures[end.j] - (trip.dwell?.[end.j] ?? 0),
       })
     }
   }
   const names = await headsigns(hits)
   return hits
     .sort((x, y) => x.departure - y.departure)
-    .map(({ trip, data, departure, arrival }) => ({
+    .map(({ trip, data, stop, departure, arrival }) => ({
       trip,
       route: routes.get(data.route_id),
+      stop,
       headsign: names.get(trip.id) ?? '',
       departure,
       arrival,
