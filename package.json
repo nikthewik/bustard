@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "generate-pwa-assets": "pwa-assets-generator",
+    "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator --config pwa-assets.ios.config.ts && pwa-assets-generator --config pwa-assets.maskable.config.ts",
     "sample-data": "node scripts/make-sample-data.mjs"
   },
   "dependencies": {

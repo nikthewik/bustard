@@ -34,7 +34,7 @@ src/
   components/  StopPicker, TripRow, CardDeck, MotorwayBadge, RenameDialog, StopTitle, FavoriteButton, RouteBadge, DataStatusBar, UpdatePrompt
 ```
 
-Icone PWA generate da `public/favicon.svg` con `npm run generate-pwa-assets`.
+Icone PWA generate da `public/favicon.svg`, `public/icon.svg` (iOS) e `public/maskable-icon.svg` (Android) con `npm run generate-pwa-assets`.
 
 ### Pubblicazione
 
