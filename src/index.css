@@ -274,11 +274,14 @@ li.row .icon-button.active { color: var(--star); }
 .timeline .here { font-weight: 700; }
 .timeline .here::after { left: calc(var(--rail) - 1rem - 9px); top: 0.77rem; width: 18px; height: 18px; border-color: var(--surface); background: var(--signal); }
 .timeline .alight { font-weight: 700; }
-.timeline .alight::after { left: calc(var(--rail) - 1rem - 9px); top: 0.77rem; width: 18px; height: 18px; border-color: var(--surface); background: var(--tint); }
+.timeline .alight::after { left: calc(var(--rail) - 1rem - 9px); top: 0.77rem; width: 18px; height: 18px; background: var(--tint); }
 .timeline .alight small { color: var(--tint); }
 /* Fuori dal tratto da percorrere */
 .timeline :is(.before, .after) { color: var(--muted); }
-.timeline :is(.before, .after, .alight)::before { background: var(--separator); }
+.timeline :is(.before, .after)::before { background: var(--separator); }
+/* Il tratto blu va da pallino a pallino: comincia dove si sale e finisce dove si scende */
+.timeline .before + .here::before { background: linear-gradient(var(--separator) 1.25rem, var(--tint) 1.25rem); }
+.timeline .alight::before { background: linear-gradient(var(--tint) 1.25rem, var(--separator) 1.25rem); }
 .timeline :is(.before, .after)::after { border-color: var(--muted); }
 
 /* Mappa */
