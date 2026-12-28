@@ -31,5 +31,5 @@ class BustardDB extends Dexie {
 
 export const db = new BustardDB()
 
-/** Tabelle che vengono sostituite a ogni aggiornamento (preferiti e ricerche recenti restano) */
-export const datasetTables = () => [db.stops, db.routes, db.services, db.stop_routes, db.route_data, db.meta]
+/** Tabelle con gli orari di tutte le reti (preferiti e ricerche recenti non vengono toccati dagli aggiornamenti) */
+export const datasetTables = () => [db.stops, db.routes, db.services, db.stop_routes, db.route_data]

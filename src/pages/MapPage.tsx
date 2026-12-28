@@ -10,10 +10,13 @@ import { openedIcon } from '../components/map/markers'
 import { StopPopup } from '../components/map/StopPopup'
 import { StopsLayer } from '../components/map/StopsLayer'
 import { latLng, saved } from '../components/map/view'
+import { NetworkFilter } from '../components/NetworkFilter'
 import { RenameDialog } from '../components/RenameDialog'
 import { useFavoriteStopIds } from '../data/favorites'
 import { mapStops } from '../data/queries'
+import { stopNetwork } from '../data/networks'
 import type { Stop } from '../data/types'
+import { useNetworkFilter } from '../hooks/useNetworkFilter'
 
 /** Fermata con il riquadro aperto, ricordata anche cambiando pagina */
 function useOpenStop() {
@@ -46,12 +49,17 @@ export default function MapPage() {
   const [renaming, setRenaming] = useState<Stop>()
   const { openId, open, close } = useOpenStop()
 
-  const stops = useLiveQuery(mapStops)
+  const { network, available, choose } = useNetworkFilter()
+  const stops = useLiveQuery(() => mapStops())
   const favoriteIds = useFavoriteStopIds()
   const focused = useMemo(() => stops?.find((s) => s.id === focusId), [stops, focusId])
   const opened = useMemo(() => stops?.find((s) => s.id === openId), [stops, openId])
   const favorites = useMemo(() => stops?.filter((s) => favoriteIds?.has(s.id)), [stops, favoriteIds])
-  const others = useMemo(() => stops?.filter((s) => !favoriteIds?.has(s.id)), [stops, favoriteIds])
+  // I preferiti e la fermata richiesta si vedono sempre, il filtro vale per le altre
+  const others = useMemo(
+    () => stops?.filter((s) => !favoriteIds?.has(s.id) && (!network || stopNetwork(s) === network || s === focused)),
+    [stops, favoriteIds, network, focused],
+  )
   const isFavorite = (stop: Stop) => !!favoriteIds?.has(stop.id)
 
   return (
@@ -73,6 +81,7 @@ export default function MapPage() {
         {opened && <StopPopup key={opened.id} stop={opened} onClose={() => close(opened)} onRename={() => setRenaming(opened)} />}
         <LocateButton />
       </MapContainer>
+      {available && <NetworkFilter value={network} onChange={choose} className="map-filter" />}
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}
     </div>
   )

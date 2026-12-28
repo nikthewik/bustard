@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Bustard – Orari bus Cotral',
+        name: 'Bustard – Orari Cotral, ATAC e metro',
         short_name: 'Bustard',
-        description: 'Orari delle corse Cotral nel Lazio, consultabili anche offline.',
+        description: 'Orari di Cotral, ATAC e metro di Roma, consultabili anche offline.',
         lang: 'it',
         start_url: '.',
         scope: '.',

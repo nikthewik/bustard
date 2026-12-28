@@ -1,11 +1,12 @@
-//! bustard-gtfs: downloads the Cotral GTFS feed, validates it and writes compact
-//! static JSON files for the Bustard PWA.
+//! bustard-gtfs: downloads the Cotral or the Rome GTFS feed, validates it and writes
+//! compact static JSON files for the Bustard PWA.
 
 mod date;
 mod export;
 mod gtfs;
 mod motorway;
 mod report;
+mod rome;
 mod validate;
 
 use std::path::PathBuf;
@@ -13,20 +14,34 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use sha2::{Digest, Sha256};
 
 /// Official Cotral feed, as listed in the Transitland atlas (plain HTTP only:
 /// the HTTPS endpoint on port 4443 serves a certificate for another host).
-const OFFICIAL_URL: &str = "http://travel.mob.cotralspa.it:7777/GTFS/GTFS_COTRAL.zip";
+const COTRAL_URL: &str = "http://travel.mob.cotralspa.it:7777/GTFS/GTFS_COTRAL.zip";
+
+/// Official feed of Roma Servizi per la Mobilità: Atac, the other city operators and the metro.
+const ROME_URL: &str = "https://romamobilita.it/sites/default/files/rome_static_gtfs.zip";
+
+#[derive(Clone, Copy, PartialEq, ValueEnum)]
+enum Network {
+    Cotral,
+    /// Merged trips, prefixed ids and the compact format (see rome.rs)
+    Rome,
+}
 
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
-    /// Feed URL to download. Repeat to add fallbacks, tried in order.
-    #[arg(long = "url", default_values_t = [OFFICIAL_URL.to_string()])]
+    /// Which feed this is.
+    #[arg(long, value_enum, default_value = "cotral")]
+    network: Network,
+
+    /// Feed URL to download instead of the official one. Repeat to add fallbacks, tried in order.
+    #[arg(long = "url")]
     urls: Vec<String>,
 
     /// Use a local GTFS zip instead of downloading.
@@ -105,6 +120,10 @@ fn run(cli: Cli) -> Result<bool> {
             format!("file:{}", p.display()),
             std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))?,
         ),
+        None if cli.urls.is_empty() => {
+            let official = if cli.network == Network::Rome { ROME_URL } else { COTRAL_URL };
+            download(&[official.to_owned()], cli.timeout)?
+        }
         None => download(&cli.urls, cli.timeout)?,
     };
     let sha256 = export::hex(&Sha256::digest(&bytes));
@@ -128,16 +147,23 @@ fn run(cli: Cli) -> Result<bool> {
         today: cli.today.unwrap_or_else(date::today),
         allow_expired: cli.allow_expired,
     };
-    let coverage = validate::validate(&mut feed, &limits, &mut report);
+    let mut coverage = validate::validate(&mut feed, &limits, &mut report);
     report.print();
     if !report.errors.is_empty() {
         eprintln!("validation failed with {} errors; nothing was written", report.errors.len());
         return Ok(false);
     }
 
+    let rome = cli.network == Network::Rome;
+    if rome {
+        rome::adapt(&mut feed, limits.today);
+        coverage = validate::coverage(&feed);
+    }
+
     export::prepare_out_dir(&cli.out)?;
     let source = export::Source { url, sha256, bytes: bytes.len() };
-    let meta = export::write(&feed, &coverage, &source, &export::Options { shapes: !cli.no_shapes }, &cli.out)?;
+    let options = export::Options { shapes: !cli.no_shapes && !rome, compact: rome };
+    let meta = export::write(&feed, &coverage, &source, &options, &cli.out)?;
     std::fs::write(cli.out.join("report.json"), serde_json::to_vec_pretty(&report)?)?;
     println!("{}", serde_json::to_string_pretty(&meta)?);
     Ok(true)

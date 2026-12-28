@@ -17,6 +17,8 @@ use crate::motorway::Motorways;
 use crate::validate::Coverage;
 
 pub const SCHEMA_VERSION: u32 = 1;
+/// Trips without ids, with running times stored once per profile.
+pub const COMPACT_SCHEMA_VERSION: u32 = 2;
 
 /// All the timetable data in one gzip file, so the app needs one download instead of thousands.
 const BUNDLE_FILE: &str = "bundle.ndjson.gz";
@@ -32,6 +34,7 @@ pub struct Source {
 
 pub struct Options {
     pub shapes: bool,
+    pub compact: bool,
 }
 
 /// A table stored as a list of field names plus rows of values, which is
@@ -182,7 +185,18 @@ fn put_agencies(w: &mut Writer, feed: &Feed) -> Result<()> {
     )
 }
 
-fn put_stops(w: &mut Writer, feed: &Feed) -> Result<()> {
+fn put_stops(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<()> {
+    if opts.compact {
+        let stops: Vec<_> = feed
+            .stops
+            .iter()
+            .map(|s| {
+                let metro = (!s.metro.is_empty()).then_some(&s.metro);
+                (&s.id, opt_str(&s.code), &s.name, round6(s.lat), round6(s.lon), metro)
+            })
+            .collect();
+        return w.put("stops.json", &Columns { fields: &["id", "code", "name", "lat", "lon", "metro"], rows: stops });
+    }
     let stops: Vec<_> = feed
         .stops
         .iter()
@@ -275,6 +289,9 @@ fn put_routes(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<RouteCounts
         let mut used_shapes: BTreeSet<&str> = BTreeSet::new();
         let mut by_shape: HashMap<&str, Vec<&str>> = HashMap::new();
         let mut rows = Vec::with_capacity(trip_idx.len());
+        let mut compact_rows = Vec::new();
+        let mut profiles: Vec<Vec<u32>> = Vec::new();
+        let mut profile_ids: HashMap<Vec<u32>, usize> = HashMap::new();
         for &i in &trip_idx {
             let t = &feed.trips[i];
             let st = &feed.stop_times[i];
@@ -289,6 +306,16 @@ fn put_routes(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<RouteCounts
             let deps: Vec<u32> = st.iter().map(|s| s.dep.unwrap()).collect();
             let dwell: Vec<u32> = st.iter().map(|s| s.dep.unwrap().saturating_sub(s.arr.unwrap())).collect();
             let dwell = dwell.iter().any(|&d| d > 0).then_some(dwell);
+            if opts.compact {
+                let start = deps[0];
+                let profile: Vec<u32> = deps.iter().map(|d| d.saturating_sub(start)).collect();
+                let n = *profile_ids.entry(profile).or_insert_with_key(|p| {
+                    profiles.push(p.clone());
+                    profiles.len() - 1
+                });
+                compact_rows.push((&t.service_id, opt_str(&t.headsign), t.direction, p, n, start, dwell));
+                continue;
+            }
             let shape = opt_str(&t.shape_id).filter(|s| feed.shapes.contains_key(*s));
             // Null when the trip has no shape, so the app can tell "no motorway" from "unknown".
             let used_motorways = shape
@@ -312,18 +339,28 @@ fn put_routes(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<RouteCounts
         }
         counts.patterns += patterns.len();
 
-        let trip_count = rows.len();
-        w.put(
-            format!("routes/{file}.json"),
-            &json!({
+        let trip_count = trip_idx.len();
+        let content = if opts.compact {
+            json!({
+                "route": route.id,
+                "patterns": patterns,
+                "profiles": profiles,
+                "trips": Columns {
+                    fields: &["service", "headsign", "direction", "pattern", "profile", "start", "dwell"],
+                    rows: compact_rows,
+                },
+            })
+        } else {
+            json!({
                 "route": route.id,
                 "patterns": patterns,
                 "trips": Columns {
                     fields: &["id", "service", "headsign", "short_name", "direction", "pattern", "shape", "departures", "dwell", "motorways"],
                     rows,
                 },
-            }),
-        )?;
+            })
+        };
+        w.put(format!("routes/{file}.json"), &content)?;
 
         let has_shapes = !used_shapes.is_empty();
         if has_shapes {
@@ -361,15 +398,16 @@ fn put_routes(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<RouteCounts
 pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, out: &Path) -> Result<Value> {
     let mut w = Writer { root: out.to_path_buf(), files: BTreeMap::new() };
     put_agencies(&mut w, feed)?;
-    put_stops(&mut w, feed)?;
+    put_stops(&mut w, feed, opts)?;
     let services = put_services(&mut w, feed)?;
     let routes = put_routes(&mut w, feed, opts)?;
 
     let fi = &feed.feed_info;
+    let schema_version = if opts.compact { COMPACT_SCHEMA_VERSION } else { SCHEMA_VERSION };
     let data_version = w.data_version();
     let bundle = w.bundle(&data_version)?;
     let meta = json!({
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": schema_version,
         "data_version": data_version,
         "generated_at": crate::date::now_rfc3339(),
         "source": {

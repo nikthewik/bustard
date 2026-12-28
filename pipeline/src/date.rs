@@ -37,6 +37,12 @@ pub fn add_days(ymd: u32, n: i64) -> u32 {
     from_days(to_days(ymd) + n)
 }
 
+/// 0 = Monday ... 6 = Sunday.
+pub fn weekday(ymd: u32) -> u8 {
+    // 1 January 1970 was a Thursday.
+    (to_days(ymd) + 3).rem_euclid(7) as u8
+}
+
 fn unix_seconds() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -64,5 +70,7 @@ mod tests {
         assert_eq!(add_days(20240228, 1), 20240229);
         assert_eq!(add_days(20261207, -7), 20261130);
         assert_eq!(from_days(0), 19700101);
+        assert_eq!(weekday(20261228), 0);
+        assert_eq!(weekday(20270103), 6);
     }
 }

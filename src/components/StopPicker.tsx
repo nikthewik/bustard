@@ -5,13 +5,14 @@ import { useNicknames } from '../data/favorites'
 import { stopLabel } from '../data/names'
 import { reachableStops, searchStops } from '../data/stopSearch'
 import type { Stop } from '../data/types'
+import { NetworkIcon } from './NetworkIcon'
 import { StopTitle } from './StopTitle'
 
 interface Props {
   label: string
   value?: Stop
   onChange: (stop?: Stop) => void
-  /** Se presente, propone solo le fermate raggiungibili da questa senza cambi */
+  /** Se presente, propone per prime le fermate raggiungibili da questa senza cambi */
   from?: Stop
 }
 
@@ -28,10 +29,10 @@ export function StopPicker({ label, value, onChange, from }: Props) {
   const enabled = open && query.length !== 1
   const reachable = useLiveQuery(async () => (from ? { from: from.id, ids: await reachableStops(from.id) } : undefined), [from?.id])
   const loading = !!from && reachable?.from !== from.id
-  const allowed = from && !loading ? reachable?.ids : undefined
+  const direct = from && !loading ? reachable?.ids : undefined
   const found = useLiveQuery(
-    () => (enabled && !loading ? searchStops(query, 8, allowed) : Promise.resolve(undefined)),
-    [enabled, loading, query, allowed],
+    () => (enabled && !loading ? searchStops(query, 8, direct) : Promise.resolve(undefined)),
+    [enabled, loading, query, direct],
   )
   const results = found ?? []
 
@@ -43,7 +44,7 @@ export function StopPicker({ label, value, onChange, from }: Props) {
           id={id}
           type="search"
           autoComplete="off"
-          placeholder="Comune, via o nome salvato"
+          placeholder="Fermata, via o comune"
           value={text}
           role="combobox"
           aria-expanded={open && results.length > 0}
@@ -62,7 +63,7 @@ export function StopPicker({ label, value, onChange, from }: Props) {
       </div>
       {open && results.length > 0 && (
         <ul id={`${id}-list`} className="suggestions" role="listbox">
-          {from && (
+          {from && !query && (
             <li role="presentation" className="suggestions-title">
               Raggiungibili senza cambi da {stopLabel(from, nicknames)}
             </li>
@@ -77,6 +78,7 @@ export function StopPicker({ label, value, onChange, from }: Props) {
                   setOpen(false)
                 }}
               >
+                <NetworkIcon stop={s} />
                 <StopTitle stop={s} nickname={nicknames.get(s.id)} />
                 {nicknames.has(s.id) && <IoStar className="starred" role="img" aria-hidden={false} aria-label="Preferita" />}
               </button>
@@ -86,9 +88,7 @@ export function StopPicker({ label, value, onChange, from }: Props) {
       )}
       {enabled && (query || from) && found?.length === 0 && (
         <p className="suggestions none" role="status">
-          {from
-            ? `Nessuna corsa diretta da ${stopLabel(from, nicknames)} a una fermata con questo nome.`
-            : 'Nessuna fermata trovata. Prova con il nome del comune.'}
+          {query ? 'Nessuna fermata trovata. Prova con il nome della via o del comune.' : 'Scrivi il nome della fermata di arrivo.'}
         </p>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { db } from './db'
 import { distanceMeters, hasPosition } from './geo'
+import { stopNetwork } from './networks'
 import type { Stop } from './types'
 
 /**
@@ -12,7 +13,8 @@ const MAX_DISTANCE = 150
 /** Nome senza il codice finale: "ARTENA | Campo Sportivo # 1021" → "ARTENA | Campo Sportivo" */
 const baseName = (stop: Stop) => stop.name.replace(/\s*#\s*\S+\s*$/, '').trim()
 
-const groupKey = (stop: Stop) => baseName(stop).toLowerCase()
+/** Fermate di reti diverse restano separate anche se si chiamano allo stesso modo, come metro e bus */
+const groupKey = (stop: Stop) => `${stopNetwork(stop)}:${baseName(stop).toLowerCase()}`
 
 const isNear = (a: Stop, b: Stop) => hasPosition(a) && hasPosition(b) && distanceMeters(a, b) <= MAX_DISTANCE
 
@@ -52,11 +54,11 @@ export const isSameStop = (a: Stop, b: Stop) => groupStops([a, b]).length === 1
 export async function stopGroup(stopId: string): Promise<Stop[]> {
   const stop = await db.stops.get(stopId)
   if (!stop) return []
-  const name = groupKey(stop)
+  const key = groupKey(stop)
   const same = await db.stops
     .where('name')
-    .startsWithIgnoreCase(name)
-    .filter((s) => groupKey(s) === name)
+    .startsWithIgnoreCase(baseName(stop))
+    .filter((s) => groupKey(s) === key)
     .toArray()
   return groupStops(same).find((g) => g.some((s) => s.id === stopId)) ?? [stop]
 }

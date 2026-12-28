@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+MEA,OP1,MEA,,1,E27439
+MEC,OP1,MEC,,1,008456
+551,OP1,551,,3,

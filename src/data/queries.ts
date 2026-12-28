@@ -1,8 +1,9 @@
 import { db } from './db'
-import { hasPosition, type LocatedStop } from './geo'
+import { distanceMeters, hasPosition, type LocatedStop } from './geo'
 import { stopGroup } from './groups'
-import { stopLabel } from './names'
-import { activeServices, arrivalAt, boardingPositions, indexById, isBoardable, routeIdsOf } from './timetable'
+import { headsignOf } from './names'
+import { NETWORKS, routeNetwork, stopNetwork } from './networks'
+import { arrivalAt, boardingPositions, indexById, isBoardable, routeIdsOf, serviceDays } from './timetable'
 import type { Route, RouteData, Stop, Trip } from './types'
 
 export interface Departure {
@@ -25,8 +26,8 @@ type Hit<T extends Departure> = Omit<T, 'route' | 'headsign'> & { data: RouteDat
 
 /** Orari delle linee e servizi attivi in una data */
 async function loadTimetable(routeIds: string[], date: Date) {
-  const [services, datas] = await Promise.all([activeServices(date), db.route_data.bulkGet(routeIds)])
-  return { services, datas: datas.filter((d) => d !== undefined) }
+  const [days, datas] = await Promise.all([serviceDays(date), db.route_data.bulkGet(routeIds)])
+  return { days, datas: datas.filter((d) => d !== undefined) }
 }
 
 const lastStopId = ({ trip, data }: { trip: Trip; data: RouteData }) => data.patterns[trip.pattern].at(-1)!
@@ -39,29 +40,39 @@ async function describe<T extends Departure>(hits: Hit<T>[]) {
   ])
   const routes = indexById(routeRows)
   const stops = indexById(stopRows)
+  // Alcune corse notturne ATAC sono ripetute, anche tra un giorno e il successivo: per chi aspetta sono una sola
+  const seen = new Set<string>()
+  const isNew = (d: Departure) => {
+    if (!d.route || routeNetwork(d.route) === 'cotral') return true
+    const key = `${d.route.id}|${d.stop.id}|${d.departure}|${d.headsign}`
+    return !seen.has(key) && !!seen.add(key)
+  }
   return hits
     .sort((a, b) => a.departure - b.departure)
     .map(({ data, ...hit }) => {
       const last = stops.get(lastStopId({ trip: hit.trip, data }))
-      // Nei dati Cotral l'headsign manca spesso: vale il capolinea
-      return { ...hit, route: routes.get(data.route_id), headsign: hit.trip.headsign ?? (last ? stopLabel(last) : '') }
+      return { ...hit, route: routes.get(data.route_id), headsign: headsignOf(hit.trip, last) }
     })
+    .filter(isNew)
 }
 
 /** Partenze da una fermata (da ogni lato della strada) in una data, dall'orario `fromSeconds` in poi */
 export async function departuresFromStop(stopId: string, date: Date, fromSeconds = 0): Promise<Departure[]> {
   const group = indexById(await stopGroup(stopId))
-  const { services, datas } = await loadTimetable(await routeIdsOf([...group.keys()]), date)
+  const { days, datas } = await loadTimetable(await routeIdsOf([...group.keys()]), date)
 
+  const earliest = Math.max(0, fromSeconds)
   const hits: Hit<Departure>[] = []
   for (const data of datas) {
     const positions = boardingPositions(data.patterns, group)
     for (const trip of data.trips) {
-      if (!services.has(trip.service)) continue
-      for (const i of positions[trip.pattern]) {
-        const departure = trip.departures[i]
-        const stop = group.get(data.patterns[trip.pattern][i])!
-        if (departure >= fromSeconds) hits.push({ trip, data, stop, departure })
+      for (const { services, shift } of days) {
+        if (!services.has(trip.service)) continue
+        for (const i of positions[trip.pattern]) {
+          const departure = trip.departures[i] + shift
+          const stop = group.get(data.patterns[trip.pattern][i])!
+          if (departure >= earliest) hits.push({ trip, data, stop, departure })
+        }
       }
     }
   }
@@ -76,7 +87,7 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
   const [from, to] = (await Promise.all([stopGroup(fromId), stopGroup(toId)])).map(indexById)
   if (from.has(toId)) return []
   const [leaving, arriving] = await Promise.all([routeIdsOf([...from.keys()]), routeIdsOf([...to.keys()])])
-  const { services, datas } = await loadTimetable(leaving.filter((id) => arriving.includes(id)), date)
+  const { days, datas } = await loadTimetable(leaving.filter((id) => arriving.includes(id)), date)
 
   const hits: Hit<Journey>[] = []
   for (const data of datas) {
@@ -89,9 +100,13 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
     })
     for (const trip of data.trips) {
       const end = ends[trip.pattern]
-      if (!end || !services.has(trip.service) || trip.departures[end.i] < fromSeconds) continue
+      if (!end) continue
       const { i, j, stop, alight } = end
-      hits.push({ trip, data, stop, alight, departure: trip.departures[i], arrival: arrivalAt(trip, j) })
+      for (const { services, shift } of days) {
+        const departure = trip.departures[i] + shift
+        if (!services.has(trip.service) || departure < fromSeconds) continue
+        hits.push({ trip, data, stop, alight, departure, arrival: arrivalAt(trip, j) + shift })
+      }
     }
   }
   return describe(hits)
@@ -126,4 +141,23 @@ export async function tripStops(routeId: string, tripId: string): Promise<{ rout
 /** Fermate da disegnare sulla mappa */
 export async function mapStops(): Promise<LocatedStop[]> {
   return (await db.stops.toArray()).filter(isBoardable).filter(hasPosition)
+}
+
+/** Oltre, i mezzi di un'altra rete non sono più "qui vicino" */
+const NEARBY_METERS = 350
+
+export interface NearbyStop {
+  stop: LocatedStop
+  distance: number
+}
+
+/** Per ognuna delle altre reti, la fermata più vicina se è a pochi passi. Serve a chi cambia mezzo. */
+export async function otherNetworksNear(stop: Stop): Promise<NearbyStop[]> {
+  if (!hasPosition(stop)) return []
+  const near = (await mapStops())
+    .map((s) => ({ stop: s, distance: distanceMeters(stop, s) }))
+    .filter((n) => n.distance <= NEARBY_METERS)
+    .sort((a, b) => a.distance - b.distance)
+  const others = NETWORKS.filter((n) => n !== stopNetwork(stop)).reverse()
+  return others.flatMap((network) => near.find((n) => stopNetwork(n.stop) === network) ?? [])
 }

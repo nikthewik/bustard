@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 const out = join(import.meta.dirname, '..', 'public', 'sample-data')
 mkdirSync(join(out, 'routes'), { recursive: true })
+mkdirSync(join(out, 'roma', 'routes'), { recursive: true })
 const write = (file, data) => writeFileSync(join(out, file), JSON.stringify(data))
 
 const stops = [
@@ -93,3 +94,66 @@ write('meta.json', {
   counts: { stops: stops.length, routes: lines.length, trips: totalTrips },
 })
 console.log(`sample-data: ${stops.length} fermate, ${lines.length} linee, ${totalTrips} corse`)
+
+// Rete di Roma, nel formato compatto (schema 2): due metro, un tram e un bus
+const romeStops = [
+  // ultimo valore: linee della metro, null per bus e tram
+  ['rm:M-anagnina', null, 'Anagnina', 41.8421, 12.5861, ['A']],
+  ['rm:M-san-giovanni', null, 'San Giovanni', 41.8856, 12.5096, ['A']],
+  ['rm:M-termini', null, 'Termini', 41.901, 12.501, ['A', 'B']],
+  ['rm:M-battistini', null, 'Battistini', 41.9064, 12.4147, ['A']],
+  ['rm:M-laurentina', null, 'Laurentina', 41.8272, 12.4808, ['B']],
+  ['rm:M-eur-fermi', null, 'EUR Fermi', 41.8287, 12.4682, ['B']],
+  ['rm:M-ponte-mammolo', null, 'Ponte Mammolo', 41.9215, 12.5648, ['B']],
+  ['rm:90001', '90001', 'TERMINI (MA-MB-FS)', 41.9018, 12.5003, null],
+  ['rm:90002', '90002', 'P.ZA VENEZIA', 41.8963, 12.4826, null],
+  ['rm:90003', '90003', 'L.GO ARGENTINA/TEATRO', 41.8955, 12.4768, null],
+  ['rm:90004', '90004', 'STAZ.NE TRASTEVERE (FL1)', 41.8727, 12.4662, null],
+]
+
+// [id, nome breve, tipo GTFS, fermate, minuti tra fermate, prima partenza, ultima, frequenza (min)]
+const romeLines = [
+  ['rm:MEA', 'A', 1, ['rm:M-anagnina', 'rm:M-san-giovanni', 'rm:M-termini', 'rm:M-battistini'], 12, '05:30', '23:30', 6],
+  ['rm:MEB', 'B', 1, ['rm:M-laurentina', 'rm:M-eur-fermi', 'rm:M-termini', 'rm:M-ponte-mammolo'], 10, '05:30', '23:30', 8],
+  ['rm:8', '8', 0, ['rm:90002', 'rm:90003', 'rm:90004'], 9, '05:30', '24:00', 10],
+  ['rm:64', '64', 3, ['rm:90001', 'rm:90002', 'rm:90003'], 8, '05:30', '24:30', 10],
+]
+
+const writeRome = (file, data) => write(join('roma', file), data)
+const romeRoutes = []
+const romeStopRoutes = {}
+let romeTrips = 0
+for (const [id, short, type, pattern, hop, first, last, freq] of romeLines) {
+  const patterns = [pattern, [...pattern].reverse()]
+  const headsigns = patterns.map((p) => (type === 1 ? null : romeStops.find((s) => s[0] === p.at(-1))[2]))
+  const rows = []
+  for (let t = hm(first); t <= hm(last); t += freq * 60) {
+    for (const dir of [0, 1]) rows.push(['rm:0', headsigns[dir], dir, dir, 0, t, null])
+  }
+  romeTrips += rows.length
+  const file = id.replace(':', '_')
+  romeRoutes.push([id, 'OP1', short, null, type, null, null, file, rows.length, false])
+  writeRome(`routes/${file}.json`, {
+    route: id,
+    patterns,
+    profiles: [pattern.map((_, i) => i * hop * 60)],
+    trips: { fields: ['service', 'headsign', 'direction', 'pattern', 'profile', 'start', 'dwell'], rows },
+  })
+  for (const s of pattern) (romeStopRoutes[s] ??= []).push(id)
+}
+writeRome('stops.json', { fields: ['id', 'code', 'name', 'lat', 'lon', 'metro'], rows: romeStops })
+writeRome('routes.json', { fields: routes.fields, rows: romeRoutes })
+writeRome('services.json', {
+  fields: ['id', 'days', 'start', 'end', 'added', 'removed'],
+  rows: [['rm:0', 127, 20261201, 20271231, null, null]],
+})
+writeRome('stop_routes.json', romeStopRoutes)
+writeRome('meta.json', {
+  schema_version: 2,
+  data_version: 'sample-1',
+  generated_at: '2026-12-28T00:00:00Z',
+  source: { url: 'sample', sha256: '', bytes: 0 },
+  coverage: { start: 20261201, end: 20271231 },
+  counts: { stops: romeStops.length, routes: romeLines.length, trips: romeTrips },
+})
+console.log(`sample-data/roma: ${romeStops.length} fermate, ${romeLines.length} linee, ${romeTrips} corse`)

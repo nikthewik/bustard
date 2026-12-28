@@ -1,7 +1,8 @@
 import { divIcon } from 'leaflet'
+import type { Network } from '../../data/networks'
 
-/** I pallini sono disegnati su canvas, che non legge le variabili CSS: stessi valori di --cotral e --signal */
-export const COTRAL = '#14499a'
+/** I pallini sono disegnati su canvas, che non legge le variabili CSS: stessi valori dei colori in index.css */
+export const STOP_COLORS: Record<Network, string> = { cotral: '#14499a', atac: '#9b2137', metro: '#c2410c' }
 export const SIGNAL = '#ffc928'
 
 export const clusterIcon = (count: number) => divIcon({ className: 'stop-group', html: String(count), iconSize: [38, 38] })

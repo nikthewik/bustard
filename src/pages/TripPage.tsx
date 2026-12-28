@@ -7,7 +7,8 @@ import { PageHead } from '../components/PageHead'
 import { RouteBadge } from '../components/RouteBadge'
 import { useNicknames } from '../data/favorites'
 import { hasPosition } from '../data/geo'
-import { motorwayInfo, routeName, stopLabel } from '../data/names'
+import { headsignOf, motorwayInfo, routeName, stationLabel } from '../data/names'
+import { routeNetwork } from '../data/networks'
 import { tripStops } from '../data/queries'
 import { formatDuration, formatTime } from '../data/time'
 import { stopUrl } from '../links'
@@ -43,8 +44,8 @@ export default function TripPage() {
   return (
     <section className="page">
       <PageHead
-        title={trip.headsign ?? (last.stop ? stopLabel(last.stop) : routeName(route))}
-        subtitle={`Da ${first.stop ? stopLabel(first.stop) : first.stop_id}`}
+        title={headsignOf(trip, last.stop) || routeName(route)}
+        subtitle={`Da ${first.stop ? stationLabel(first.stop) : first.stop_id}`}
       >
         <RouteBadge route={route} />
       </PageHead>
@@ -68,10 +69,13 @@ export default function TripPage() {
             <dd>{motorway.uses ? <MotorwayBadge trip={trip} /> : motorway.label}</dd>
           </div>
         )}
-        <div>
-          <dt>Corsa</dt>
-          <dd>n. {trip.id}</dd>
-        </div>
+        {/* Quelle di Roma non hanno un numero da mostrare */}
+        {route && routeNetwork(route) === 'cotral' && (
+          <div>
+            <dt>Corsa</dt>
+            <dd>n. {trip.id}</dd>
+          </div>
+        )}
       </dl>
 
       <h3 className="list-title">{stops.length} fermate</h3>
@@ -80,7 +84,7 @@ export default function TripPage() {
           <li key={`${s.stop_id}-${i}`} className={stopClass(i)}>
             <time className="time">{formatTime(i === 0 ? s.departure : s.arrival)}</time>
             <Link to={stopUrl(s.stop_id)}>
-              {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
+              {s.stop ? stationLabel(s.stop, nicknames) : s.stop_id}
               {stopHint(i) && <small>{stopHint(i)}</small>}
             </Link>
             {stopHint(i) && s.stop && hasPosition(s.stop) && (

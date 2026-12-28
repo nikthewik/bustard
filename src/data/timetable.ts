@@ -14,6 +14,25 @@ function serviceRunsOn(s: Service, date: Date): boolean {
   return s.start <= ymd && ymd <= s.end && (s.days & dayBit(date)) !== 0
 }
 
+const DAY = 86_400
+
+/** Servizi di un giorno; `shift` porta i loro orari in secondi dalla mezzanotte della data cercata */
+export interface ServiceDay {
+  services: Set<string>
+  shift: number
+}
+
+/** La data e il giorno prima, le cui corse dopo le 24:00 passano nelle prime ore di questa data */
+export async function serviceDays(date: Date): Promise<ServiceDay[]> {
+  const before = new Date(date)
+  before.setDate(before.getDate() - 1)
+  const [yesterday, today] = await Promise.all([activeServices(before), activeServices(date)])
+  return [
+    { services: yesterday, shift: -DAY },
+    { services: today, shift: 0 },
+  ]
+}
+
 export async function activeServices(date: Date): Promise<Set<string>> {
   const all = await db.services.toArray()
   return new Set(all.filter((s) => serviceRunsOn(s, date)).map((s) => s.id))

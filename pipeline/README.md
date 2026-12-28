@@ -1,7 +1,7 @@
 # bustard-gtfs
 
-A Rust CLI that downloads the Cotral GTFS feed, validates it and converts it into
-compact static JSON files that the Bustard PWA loads into IndexedDB.
+A Rust CLI that downloads a GTFS feed (Cotral, or Rome with `--network rome`), validates it
+and converts it into compact static JSON files that the Bustard PWA loads into IndexedDB.
 
 The `GTFS data` workflow (`.github/workflows/gtfs-data.yml`) runs it every day and
 on demand, and publishes the result to the `data` branch. The PWA can read the files from:
@@ -10,9 +10,15 @@ on demand, and publishes the result to the `data` branch. The PWA can read the f
 https://raw.githubusercontent.com/nikthewik/bustard/data/<file>
 ```
 
+Cotral is in the root of the branch and Rome in `roma/`, each with its own `meta.json`, so that
+they update independently. If the Rome feed cannot be converted, the workflow keeps the files
+already published.
+
 (raw.githubusercontent.com sends `Access-Control-Allow-Origin: *`, so `fetch()` works from any origin.)
 
-## Source and license
+## Sources and licenses
+
+### Cotral
 
 - Official feed: `http://travel.mob.cotralspa.it:7777/GTFS/GTFS_COTRAL.zip`, as listed in the
   [Transitland atlas](https://github.com/transitland/transitland-atlas/blob/main/feeds/cotralspa.it.dmfr.json).
@@ -23,6 +29,18 @@ https://raw.githubusercontent.com/nikthewik/bustard/data/<file>
 - Cotral does not publish an explicit license for the feed. Show "Dati: Cotral S.p.A." in the
   app and do not present the data as official.
 
+### Rome
+
+- Official feed: `https://romamobilita.it/sites/default/files/rome_static_gtfs.zip`, about 69 MB and
+  updated almost daily, published by
+  [Roma Servizi per la Mobilità](https://romamobilita.it/sistemi-e-tecnologie/open-data/). It covers
+  Atac, the other city bus operators, trams and metro A, B, B1 and C, but not Metromare, Roma Nord
+  or trains.
+- License: [CC BY-SA](https://dati.comune.roma.it/catalog/dataset/c_h501-d-9000). Credit the
+  publisher and share the converted files under the same license.
+
+### Motorways
+
 - `data/motorways.json` holds the motorway geometry, © OpenStreetMap contributors (ODbL). It comes
   from the Overpass query `way["highway"="motorway"](40.7,11.2,43.1,14.3);out tags geom;`, keeping
   A1, A1dir, A12, A24, A25, A90 and A91, simplified to 4 m. It rarely needs refreshing.
@@ -32,6 +50,7 @@ https://raw.githubusercontent.com/nikthewik/bustard/data/<file>
 ```sh
 cargo run --release -- --out dist                 # download the official feed
 cargo run --release -- --input feed.zip --out dist  # use a local zip
+cargo run --release -- --network rome --out dist-rome  # the Rome feed
 cargo run --release -- --help
 ```
 
@@ -123,3 +142,33 @@ To list the departures from a stop on a date: read `stop_routes[stop]`, load tho
 keep trips whose service runs on that date (`days` bit for the weekday and `start <= date <= end`,
 or the date is in `added`, and not in `removed`), and read the time at every position of the
 stop in the trip's pattern.
+
+## Compact format (schema_version 2)
+
+Used for Rome. The files are the same as above, with these differences (see `src/rome.rs`):
+
+- Every id starts with `rm:`, because 233 route ids also exist in the Cotral feed.
+- `stops.json` has the fields `id, code, name, lat, lon, metro`. The platforms of a metro station
+  are merged into one stop (`rm:M-termini`), with its lines in `metro` (`["A", "B", "B1"]`). It is
+  `null` for the other stops. Stops without trips are left out.
+- Metro lines are named `A`, `B`, `B1` and `C`, and their trips have no headsign: use the last stop.
+- The feed has a service for each day, so the same trip is repeated on every date. Equal trips are
+  merged, and services are lists of dates in `added`. Dates before yesterday are dropped, so
+  `data_version` changes every day.
+- There are no shapes and no `motorways`.
+
+In `routes/<file>.json` trips have no id, and running times are shared:
+
+```json
+{
+  "route": "rm:MEA",
+  "patterns": [["rm:M-anagnina", "rm:M-cinecitta"]],
+  "profiles": [[0, 120]],
+  "trips": {
+    "fields": ["service", "headsign", "direction", "pattern", "profile", "start", "dwell"],
+    "rows": [["rm:12", null, 0, 0, 0, 19800, null]]
+  }
+}
+```
+
+`departures[i]` is `start + profiles[profile][i]`.

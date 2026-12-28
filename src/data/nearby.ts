@@ -2,6 +2,7 @@ import { db } from './db'
 import { favoriteStops } from './favorites'
 import { distanceMeters, hasPosition, type Position } from './geo'
 import { isSameStop, stopGroup } from './groups'
+import { NETWORKS, stopNetwork, type Network } from './networks'
 import { activeServices, arrivalAt, boardingPositions, isBoardable, routeIdsOf } from './timetable'
 import type { Route, RouteData, Stop, Trip } from './types'
 
@@ -39,6 +40,7 @@ const ALTERNATIVE_WINDOW = 3 * 3600_000
 const HORIZON = 24 * 3600_000
 /** Prima le fermate raggiungibili a piedi, poi cerchiamo più lontano */
 const RADII = [1500, 5000, 30_000]
+/** Per ogni rete */
 const MAX_STOPS = 25
 /** Le strade allungano la linea d'aria di circa il 30%; passo di 1,25 m/s */
 const WALK_SECONDS_PER_METER = 1.3 / 1.25
@@ -69,6 +71,10 @@ function pickCards(sorted: Hit[], preferred?: Set<string>): Hit[] {
     if (hit && cards.length < MAX_CARDS && !cards.includes(hit)) cards.push(hit)
   }
 
+  // I bus di città passano di continuo: senza questo nasconderebbero gli altri mezzi
+  for (const n of NETWORKS) {
+    if (n !== stopNetwork(first.c.stop)) add(soon.find((h) => stopNetwork(h.c.stop) === n))
+  }
   add(others.find((h) => h.c.stop.id !== first.c.stop.id && isSameStop(h.c.stop, first.c.stop)))
   for (const h of soon) if (!cards.some((c) => isSameStop(c.c.stop, h.c.stop))) add(h)
   const destination = (h: Hit) => h.data.patterns[h.trip.pattern].at(-1)
@@ -161,17 +167,18 @@ async function upcomingFrom(
 }
 
 /** Le prossime corse più comode: conta quanto manca e quanto è lontana la fermata */
-export async function nearbyTrips(position: Position, now: number): Promise<NearbyTrips> {
+export async function nearbyTrips(position: Position, now: number, network?: Network): Promise<NearbyTrips> {
   const stops: Required<Candidate>[] = []
   await db.stops.each((stop) => {
-    if (!hasPosition(stop) || !isBoardable(stop)) return
+    if (!hasPosition(stop) || !isBoardable(stop) || (network && stopNetwork(stop) !== network)) return
     const distance = distanceMeters(position, stop)
     if (distance <= RADII[RADII.length - 1]) stops.push({ stop, distance })
   })
   stops.sort((a, b) => a.distance - b.distance)
 
   for (const radius of RADII) {
-    const near = stops.filter((s) => s.distance <= radius).slice(0, MAX_STOPS)
+    const inside = stops.filter((s) => s.distance <= radius)
+    const near = NETWORKS.flatMap((n) => inside.filter((s) => stopNetwork(s.stop) === n).slice(0, MAX_STOPS))
     const trips = await upcomingFrom(near, now, radius === RADII[0])
     if (trips.cards.length) return trips
   }
@@ -179,8 +186,9 @@ export async function nearbyTrips(position: Position, now: number): Promise<Near
 }
 
 /** Senza posizione: le prossime corse dalle fermate preferite, e come alternativa da quelle opposte */
-export async function favoriteTrips(now: number): Promise<NearbyTrips> {
+export async function favoriteTrips(now: number, network?: Network): Promise<NearbyTrips> {
   const favorites = await favoriteStops().toArray()
   const stops = (await Promise.all(favorites.map((f) => stopGroup(f.ref)))).flat()
-  return upcomingFrom(stops.map((stop) => ({ stop })), now, false, new Set(favorites.map((f) => f.ref)))
+  const shown = stops.filter((stop) => !network || stopNetwork(stop) === network)
+  return upcomingFrom(shown.map((stop) => ({ stop })), now, false, new Set(favorites.map((f) => f.ref)))
 }

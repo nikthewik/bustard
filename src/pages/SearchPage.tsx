@@ -1,14 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { IoClose, IoSwapVertical, IoTimeOutline } from 'react-icons/io5'
+import { ConnectionRow } from '../components/ConnectionRow'
 import { FavoriteButton } from '../components/FavoriteButton'
 import { DateField, Field } from '../components/Field'
 import { IconButton } from '../components/IconButton'
 import { ListSection } from '../components/ListSection'
+import { LongList } from '../components/LongList'
 import { PageHead } from '../components/PageHead'
 import { StopPicker } from '../components/StopPicker'
 import { TripRow } from '../components/TripRow'
 import { TwoLines } from '../components/TwoLines'
+import { connectionsBetween } from '../data/connections'
 import { db } from '../data/db'
 import { useNicknames } from '../data/favorites'
 import { journeyId } from '../data/journeyId'
@@ -18,6 +21,9 @@ import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } fr
 import { formatDuration, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import type { Stop } from '../data/types'
 import { useUrlParams } from '../hooks/useUrlParams'
+
+/** Una corsa diretta si preferisce anche se arriva poco dopo, in secondi */
+const DIRECT_MARGIN = 5 * 60
 
 const currentTime = () => formatTime(secondsOfDay())
 
@@ -55,7 +61,7 @@ export default function SearchPage() {
   const choose = (nextFrom?: Stop, nextTo?: Stop) => {
     setFrom(nextFrom)
     setTo(nextTo)
-    updateParams({ da: nextFrom?.id, a: nextTo?.id })
+    updateParams({ da: nextFrom?.id, a: nextTo?.id, righe: undefined, percorso: undefined })
   }
   const chooseAll = (nextFrom?: Stop, nextTo?: Stop) => {
     choose(nextFrom, nextTo)
@@ -66,15 +72,28 @@ export default function SearchPage() {
     setDate(toInputDate(new Date()))
     setTime(currentTime())
     // Tutti insieme: due aggiornamenti di seguito partono dallo stesso indirizzo e vale solo l'ultimo
-    updateParams({ da: undefined, a: undefined, data: undefined, ora: undefined })
+    updateParams({ da: undefined, a: undefined, data: undefined, ora: undefined, righe: undefined, percorso: undefined })
   }
 
   const [h, m] = time.split(':').map(Number)
   const fromSeconds = Number.isFinite(h) ? h * 3600 + (m || 0) * 60 : secondsOfDay()
 
+  const searchKey = [from?.id, to?.id, date, fromSeconds].join('|')
   const results = useLiveQuery(
     () => (from && to ? journeysBetween(from.id, to.id, fromInputDate(date), fromSeconds) : Promise.resolve(null)),
     [from?.id, to?.id, date, fromSeconds],
+  )
+  const found = useLiveQuery(
+    async () => {
+      if (!from || !to) return undefined
+      // Il risultato porta con sé la ricerca: mentre si calcola la nuova non si mostra la vecchia
+      return { key: searchKey, connections: await connectionsBetween(from.id, to.id, fromInputDate(date), fromSeconds) }
+    },
+    [searchKey],
+  )
+  // Inutili se una corsa diretta parte dopo e arriva prima, o quasi
+  const connections = (found?.key === searchKey ? found.connections : undefined)?.filter(
+    (c) => !results?.some((j) => j.departure >= c.departure && j.arrival <= c.arrival + DIRECT_MARGIN),
   )
 
   return (
@@ -121,7 +140,7 @@ export default function SearchPage() {
       )}
 
       {results === null && !loading && recent.length === 0 && (
-        <p className="empty">Scegli da dove parti e dove vai per vedere le corse dirette.</p>
+        <p className="empty">Scegli da dove parti e dove vai: trovi le corse dirette e i percorsi con cambio.</p>
       )}
       {!(from && to) && !loading && recent.length > 0 && (
         <ListSection
@@ -154,11 +173,12 @@ export default function SearchPage() {
       )}
       {results?.length === 0 && (
         <p className="empty">
-          Nessuna corsa diretta da quest'ora in poi. Prova un'altra data o una fermata vicina.
+          Nessuna corsa diretta da quest'ora in poi.
+          {connections?.length === 0 && " Non ho trovato nemmeno percorsi con cambio: prova un'altra data o una fermata vicina."}
         </p>
       )}
-      <ul className="list">
-        {results?.map((j) => (
+      <LongList items={results ?? []} step={12}>
+        {(j) => (
           <TripRow
             key={`${j.trip.id}-${j.departure}`}
             trip={j.trip}
@@ -170,8 +190,22 @@ export default function SearchPage() {
             detail={`Direzione ${j.headsign}${from && j.stop.id !== from.id ? '. Si sale alla fermata opposta' : ''}`}
             aside={formatDuration(j.arrival - j.departure)}
           />
-        ))}
-      </ul>
+        )}
+      </LongList>
+      {from && to && !connections && <p className="empty">Cerco i percorsi con cambio…</p>}
+      {connections && connections.length > 0 && (
+        <ListSection title="Con cambio">
+          {connections.map((c) => (
+            <ConnectionRow
+              key={c.id}
+              connection={c}
+              nicknames={nicknames}
+              open={params.get('percorso') === c.id}
+              onToggle={(open) => updateParams({ percorso: open ? c.id : undefined })}
+            />
+          ))}
+        </ListSection>
+      )}
     </section>
   )
 }

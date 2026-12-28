@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { CardDeck } from '../components/CardDeck'
 import { IconButton } from '../components/IconButton'
 import { ListSection } from '../components/ListSection'
+import { NetworkFilter } from '../components/NetworkFilter'
 import { NextBusCard } from '../components/NextBusCard'
 import { Notice } from '../components/Notice'
 import { PageHead } from '../components/PageHead'
@@ -12,14 +13,16 @@ import { TripRow } from '../components/TripRow'
 import { db } from '../data/db'
 import { useNicknames } from '../data/favorites'
 import { stopLabel } from '../data/names'
+import { NETWORK_NAMES } from '../data/networks'
 import { favoriteTrips, nearbyTrips, type NextTrip } from '../data/nearby'
 import { formatClock, formatDistance } from '../data/time'
+import { useNetworkFilter } from '../hooks/useNetworkFilter'
 import { useNow } from '../hooks/useNow'
 import { usePosition, type PositionStatus } from '../hooks/usePosition'
 
 const LOCATION_HELP: Partial<Record<PositionStatus, { title: string; text: string; button?: string }>> = {
   ask: {
-    title: 'Quale bus passa vicino a te?',
+    title: 'Quale mezzo passa vicino a te?',
     text: 'Con la tua posizione Bustard trova la prossima corsa e la fermata più comoda. La posizione resta sul dispositivo.',
     button: 'Usa la mia posizione',
   },
@@ -44,13 +47,14 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
   const minute = Math.floor(now / 60_000)
   const { position, status, locate } = usePosition()
   const nicknames = useNicknames()
+  const { network, available, choose } = useNetworkFilter()
   const hasData = useLiveQuery(async () => (await db.routes.count()) > 0)
 
   const trips = useLiveQuery(async () => {
     const at = Date.now()
-    if (position) return { near: true, ...(await nearbyTrips(position, at)) }
-    return { near: false, ...(await favoriteTrips(at)) }
-  }, [position?.lat, position?.lon, minute])
+    if (position) return { near: true, ...(await nearbyTrips(position, at, network)) }
+    return { near: false, ...(await favoriteTrips(at, network)) }
+  }, [position?.lat, position?.lon, minute, network])
 
   // Finché si cerca la posizione non mostriamo le preferite, che sparirebbero subito dopo
   const waiting = status === 'checking' || status === 'locating'
@@ -68,9 +72,11 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
 
   return (
     <section className="page">
-      <PageHead title={position || !next ? 'Prossimo bus' : 'Dai tuoi preferiti'}>
+      <PageHead title={position || !next ? 'Prossima partenza' : 'Dai tuoi preferiti'}>
         {position && <IconButton icon={IoLocate} label="Aggiorna la posizione" onClick={locate} />}
       </PageHead>
+
+      {available && <NetworkFilter value={network} onChange={choose} />}
 
       {next && (
         <CardDeck items={cards} itemKey={tripKey} current={currentCard} onChange={showCard}>
@@ -88,7 +94,7 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
             <p>{status === 'locating' ? 'Cerco la tua posizione…' : 'Cerco la prossima corsa…'}</p>
           ) : (
             <>
-              <p>Nelle prossime 24 ore non parte nessun bus Cotral entro 30 km da te.</p>
+              <p>Nelle prossime 24 ore non parte niente {network && `di ${NETWORK_NAMES[network]} `}entro 30 km da te.</p>
               <Link to="/cerca" className="button">
                 <IoSearch />
                 Cerca una corsa
@@ -129,7 +135,23 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
       )}
 
       <footer className="credits">
-        <p>Dati: Cotral S.p.A.</p>
+        <p>
+          Dati: Cotral S.p.A.
+          {available && (
+            <>
+              {' '}
+              e{' '}
+              <a href="https://romamobilita.it/sistemi-e-tecnologie/open-data/" target="_blank" rel="noreferrer">
+                Roma Servizi per la Mobilità
+              </a>{' '}
+              (
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it" target="_blank" rel="noreferrer">
+                CC BY-SA
+              </a>
+              , dati convertiti)
+            </>
+          )}
+        </p>
         <p>
           Bustard non è un'app ufficiale. Gli orari sono quelli programmati e non tengono conto dei ritardi. Autostrade
           ricavate da ©{' '}

@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <b>Your next Cotral bus, at a glance.</b><br>
-  Timetables, stops and trips for the whole of Lazio, Italy, saved on your phone and always at hand.
+  <b>Your next bus, tram or metro, at a glance.</b><br>
+  Timetables, stops and trips for Rome and the whole of Lazio, Italy, saved on your phone and always at hand.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 # Bustard
 
-Bustard is a **progressive web app** (PWA) for looking up Cotral bus times and trips in Lazio, Italy.
+Bustard is a **progressive web app** (PWA) for looking up public transport times in Lazio, Italy: Cotral regional buses, ATAC buses and trams, and the Rome metro.
 
 - **Cross-platform:** it runs in the browser on iPhone, Android and computers, and installs like any other app.
 - **Offline:** after the first download, the timetables are always with you, even without a connection.
@@ -36,7 +36,7 @@ Hence the mascot: an *otarda* at the wheel of a bus.
 
 I was tired of the constant shortcomings of the official app, and of third-party apps so full of ads that something as simple as checking a bus time becomes impossible. So I made one that simply shows you the times.
 
-> Bustard is not an official Cotral app. It shows scheduled times and does not account for delays.
+> Bustard is not an official app of Cotral or ATAC. It shows scheduled times and does not account for delays.
 
 ## Take the tour
 
@@ -48,9 +48,9 @@ Four tabs at the bottom, **Home**, **Mappa**, **Cerca** and **Preferiti**, take 
   <img src="docs/screenshots/search.webp" alt="Search results from Roma Anagnina to Sora" width="32%">
 </p>
 
-### Home: which bus can I catch?
+### Home: what can I catch?
 
-Share your position and Bustard finds the next buses around you, weighing the wait against the walk. Each card tells you:
+Share your position and Bustard finds the next departures around you, weighing the wait against the walk. Each card tells you:
 
 - how long until the bus leaves, and from which stop;
 - how far you have to walk, and when to set off;
@@ -58,19 +58,23 @@ Share your position and Bustard finds the next buses around you, weighing the wa
 
 **Swipe the cards** to see the following buses. Tap one to open the whole trip, or use its buttons to see the stop on the map (*Dov'è la fermata*) and its full timetable (*Tutti gli orari*).
 
+Use the switch at the top to see everything or only *Cotral*, *ATAC* or *Metro*.
+
 Prefer not to share your position? Save some favorite stops, and Home shows their departures instead.
 
 ### Mappa: where is the stop?
 
-Every Cotral stop is on the map. From afar, stops are grouped into numbered circles: tap one to zoom in.
+Every stop is on the map: blue for Cotral, red for ATAC, orange for the metro. From afar, stops are grouped into numbered circles: tap one to zoom in.
 
 Tap a stop to see its next departures, save it with the star or give it a name. Your favorites stay visible at every zoom level, as yellow stars.
 
 ### Cerca: how do I get there?
 
-Pick where you leave from and where you're going: you can type a town, a street or a name you saved. Once you've chosen the first stop, Bustard only suggests the ones you can reach **without changing bus**.
+Pick where you leave from and where you're going: you can type a town, a street or a name you saved. Once you've chosen the first stop, Bustard suggests the ones you can reach **without changing** first.
 
-Results show departure, arrival, duration and line. Change date and time, swap the two stops with one tap, or star the journey to keep it. Recent searches are one tap away.
+Results show direct trips first, then the ones **with a change**, even between different networks: a Cotral bus to Anagnina, for example, then metro A. Tap one for step-by-step directions, with the time you have for each change.
+
+Each result shows departure, arrival, duration and line. Change date and time, swap the two stops with one tap, or star the journey to keep it. Recent searches are one tap away.
 
 <p align="center">
   <img src="docs/screenshots/trip.webp" alt="A trip with its timeline, where to board and where to get off" width="32%">
@@ -89,6 +93,8 @@ Trips that take the motorway carry a green sign with its name, like **A1** or **
 All the departures from a stop, today or on any date covered by the timetable.
 
 Stops on the two sides of a road share the same name, and it's easy to wait on the wrong one. Bustard puts them side by side as *Questa fermata* and *Fermata opposta*, and tells you where each one goes.
+
+At metro stations you get the next trains in each direction. When another network stops within a short walk, the page links to it.
 
 ### Preferiti: your stops, your names
 
@@ -109,8 +115,8 @@ The first launch downloads the timetables. After that, only map tiles need a con
 
 ## How it works
 
-1. A GitHub Action runs every day. The Rust CLI in `pipeline/` downloads the Cotral GTFS feed, validates it and converts it into compact files, published on the `data` branch when they change.
-2. The app checks `meta.json` at startup and when the device comes back online. If `data_version` has changed, it downloads all the timetables in one compressed file, `bundle.ndjson.gz`.
+1. A GitHub Action runs every day. The Rust CLI in `pipeline/` downloads the GTFS feeds of Cotral and of Rome, validates them and converts them into compact files, published on the `data` branch when they change.
+2. For each of the two datasets, the app checks `meta.json` at startup and when the device comes back online. If `data_version` has changed, it downloads all the timetables in one compressed file, `bundle.ndjson.gz`.
 3. The timetables are saved in IndexedDB. New ones replace the old ones only once the download is complete.
 
 The output format is described in [pipeline/README.md](pipeline/README.md).
@@ -144,6 +150,7 @@ To work on the pipeline you need a stable Rust toolchain:
 cd pipeline
 cargo test --locked
 cargo run --release -- --out dist
+cargo run --release -- --network rome --out dist-rome
 ```
 
 ### Project structure
@@ -156,7 +163,7 @@ src/
   data/         IndexedDB schema, importer and queries
   links.ts      page addresses
   index.css     design tokens and all the styles
-pipeline/       Rust CLI that converts the GTFS feed
+pipeline/       Rust CLI that converts the GTFS feeds
 scripts/        sample data generator
 public/         icons and sample data
 docs/           README images
@@ -170,6 +177,7 @@ A push to `main` deploys the app to GitHub Pages, unless it only changes the pip
 
 ## Data and license
 
-- Timetables: Cotral S.p.A. The feed has no explicit license.
+- Cotral timetables: Cotral S.p.A. The feed has no explicit license.
+- ATAC and metro timetables: [Roma Servizi per la Mobilità](https://romamobilita.it/sistemi-e-tecnologie/open-data/), [CC BY-SA](https://dati.comune.roma.it/catalog/dataset/c_h501-d-9000). The converted files are shared under the same license.
 - Map and motorway geometry: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 - Code: [MIT License](LICENSE).

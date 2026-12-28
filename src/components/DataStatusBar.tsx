@@ -5,7 +5,12 @@ import { formatGtfsDate } from '../data/time'
 import type { SyncState } from '../hooks/useDataSync'
 
 export function DataStatusBar({ sync }: { sync: SyncState }) {
-  const meta = useLiveQuery(() => db.meta.get('dataset'))
+  const metas = useLiveQuery(() => db.meta.toArray())
+  const meta = metas?.length
+  // I giorni coperti da tutte le reti
+  const coverages = metas?.flatMap((m) => m.coverage ?? []) ?? []
+  const start = Math.max(...coverages.map((c) => c.start))
+  const end = Math.min(...coverages.map((c) => c.end))
 
   let text: string | null = null
   let tone = 'info'
@@ -32,9 +37,9 @@ export function DataStatusBar({ sync }: { sync: SyncState }) {
           Riprova
         </button>
       )}
-      {meta?.coverage && !text && (
+      {coverages.length > 0 && !text && (
         <span>
-          Orari validi dal {formatGtfsDate(meta.coverage.start)} al {formatGtfsDate(meta.coverage.end)}
+          Orari validi dal {formatGtfsDate(start)} al {formatGtfsDate(end)}
         </span>
       )}
     </div>

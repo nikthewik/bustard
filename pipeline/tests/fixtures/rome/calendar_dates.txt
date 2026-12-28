@@ -1,0 +1,4 @@
+service_id,date,exception_type
+D20,20261220,1
+D28,20261228,1
+D29,20261229,1

@@ -135,7 +135,7 @@ pub fn validate(feed: &mut Feed, limits: &Limits, report: &mut Report) -> Covera
     coverage
 }
 
-fn coverage(feed: &Feed) -> Coverage {
+pub fn coverage(feed: &Feed) -> Coverage {
     let starts = feed.calendars.iter().map(|c| c.start);
     let ends = feed.calendars.iter().map(|c| c.end);
     let added = feed.calendar_dates.iter().filter(|d| d.exception == 1).map(|d| d.date);

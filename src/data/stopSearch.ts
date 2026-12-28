@@ -1,7 +1,8 @@
 import { db } from './db'
 import { favoriteStops, getNicknames } from './favorites'
 import { groupStops, stopGroup } from './groups'
-import type { Nicknames } from './names'
+import { cityName, type Nicknames } from './names'
+import { stopNetwork } from './networks'
 import { isBoardable, routeCounts, routeIdsOf } from './timetable'
 import type { Stop } from './types'
 
@@ -32,33 +33,53 @@ export async function reachableStops(stopId: string): Promise<Set<string>> {
 
 /**
  * Cerca per nome, codice o nome scelto dall'utente. Senza testo restituisce le fermate preferite.
- * `allowed` limita i risultati (e senza testo aggiunge ai preferiti le fermate più servite).
+ * `direct` sono le fermate raggiungibili senza cambi: vengono prima e, senza testo, sono le uniche proposte.
  */
-export async function searchStops(text: string, limit: number, allowed?: Set<string>): Promise<Stop[]> {
+export async function searchStops(text: string, limit: number, direct?: Set<string>): Promise<Stop[]> {
   const words = normalize(text).split(/[\s,]+/).filter(Boolean)
   const nicknames = await getNicknames()
-  const found = words.length ? await matchingStops(words, nicknames, allowed) : await suggestedStops(nicknames, allowed)
+  const found = words.length ? await matchingStops(words, nicknames, direct) : await suggestedStops(nicknames, direct)
   return found.slice(0, limit)
 }
 
-async function suggestedStops(nicknames: Nicknames, allowed?: Set<string>): Promise<Stop[]> {
+async function suggestedStops(nicknames: Nicknames, direct?: Set<string>): Promise<Stop[]> {
   const favorites = await favoriteStops().reverse().sortBy('created_at')
   const saved = (await db.stops.bulkGet(favorites.map((f) => f.ref))).filter((s) => s !== undefined)
-  if (!allowed) return saved
-  const first = saved.filter((s) => allowed.has(s.id))
-  const stops = (await db.stops.bulkGet([...allowed])).filter((s) => s !== undefined)
+  if (!direct) return saved
+  const first = saved.filter((s) => direct.has(s.id))
+  const stops = (await db.stops.bulkGet([...direct])).filter((s) => s !== undefined)
   const busiest = oncePerGroup(await rankStops(stops), nicknames)
   return [...first, ...busiest.filter((s) => !first.some((f) => f.id === s.id))]
 }
 
-async function matchingStops(words: string[], nicknames: Nicknames, allowed?: Set<string>): Promise<Stop[]> {
+/** I nomi ATAC sono abbreviati: si cerca anche in quelli per esteso, che sono quelli mostrati */
+function searchableName(stop: Stop): string {
+  const network = stopNetwork(stop)
+  if (network === 'metro') return `${stop.name} metro`
+  return network === 'atac' ? `${cityName(stop.name)} ${stop.name}` : stop.name
+}
+
+/** Il nome proprio della fermata, senza comune, codice e parentesi: "ROMA | Anagnina (Metro A) # 12" → "anagnina" */
+function ownName(stop: Stop): string {
+  const name = stopNetwork(stop) === 'atac' ? cityName(stop.name) : stop.name.split('|').at(-1)!
+  return normalize(name.replace(/\s*(#.*|\([^)]*\))/g, '')).trim()
+}
+
+async function matchingStops(words: string[], nicknames: Nicknames, direct?: Set<string>): Promise<Stop[]> {
   const found: Stop[] = []
   await db.stops.each((stop) => {
-    if (!isBoardable(stop) || (allowed && !allowed.has(stop.id))) return
-    const name = normalize(`${nicknames.get(stop.id) ?? ''} ${stop.name} ${stop.code ?? ''}`)
+    if (!isBoardable(stop)) return
+    const name = normalize(`${nicknames.get(stop.id) ?? ''} ${searchableName(stop)} ${stop.code ?? ''}`)
     if (words.every((w) => name.includes(w))) found.push(stop)
   })
-  const rank = (stop: Stop) => (nicknames.has(stop.id) ? 0 : normalize(stop.name).startsWith(words[0]) ? 1 : 2)
+  // Prima chi si chiama proprio così (la metro davanti ai bus), poi chi comincia così, anche nel comune
+  const query = words.join(' ')
+  const rank = (stop: Stop) => {
+    if (nicknames.has(stop.id)) return 0
+    const name = ownName(stop)
+    const match = name === query ? 2 : name.startsWith(words[0]) || normalize(stop.name).startsWith(words[0]) ? 4 : 6
+    return match - (stop.metro ? 1 : 0) + (direct && !direct.has(stop.id) ? 10 : 0)
+  }
   return oncePerGroup(await rankStops(found, rank), nicknames)
 }
 

@@ -20,6 +20,7 @@ pub struct Agency {
     pub phone: String,
 }
 
+#[derive(Clone)]
 pub struct Stop {
     pub id: String,
     pub code: String,
@@ -28,6 +29,8 @@ pub struct Stop {
     pub lon: f64,
     pub location_type: u8,
     pub parent: String,
+    /// Metro lines of a station. Not in GTFS: only filled in by `rome::adapt`.
+    pub metro: Vec<String>,
 }
 
 pub struct Route {
@@ -279,6 +282,7 @@ pub fn load(bytes: &[u8], report: &mut Report) -> Result<Feed> {
             lon,
             location_type: get(r, c_lt).parse().unwrap_or(0),
             parent: get(r, c_parent).to_owned(),
+            metro: Vec::new(),
         });
     }
 

@@ -15,6 +15,11 @@
   /* Blu e verde delle etichette e delle scelte attive: al buio più chiari, o si perdono nel blu delle superfici */
   --chip: linear-gradient(var(--cap-top), var(--cap-bottom));
   --road: linear-gradient(#007a40, #006534);
+  /* Reti di Roma. Metro: i colori ufficiali, scuriti quanto basta per leggerci sopra il bianco */
+  --atac: linear-gradient(#a8263e, #8a1b30);
+  --metro-a: linear-gradient(#c64a0d, #b03f08);
+  --metro-b: linear-gradient(#0a73b8, #0564a3);
+  --metro-c: linear-gradient(#008053, #006f48);
   --switch-on: #1f6fd6;
   --switch-off: #7d8ca1;
   --tint: #0b57b7;
@@ -80,6 +85,7 @@
     --surface: rgb(150 195 255 / 0.12);
     --chip: linear-gradient(#2f74d0, #2059b3);
     --road: linear-gradient(#00834a, #006f40);
+    --atac: linear-gradient(#c03a53, #a82c44);
     --switch-on: #2f74d0;
     --switch-off: #5b6f8c;
     /* Più pieni che nel tema chiaro: sotto può esserci la mappa, che resta chiara */
@@ -252,6 +258,11 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 /* Etichette: linea e, in verde come i cartelli, autostrada */
 .route-badge, .motorway-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: var(--capsule); color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; vertical-align: middle; box-shadow: var(--shine); }
 .route-badge { background: var(--chip); }
+.route-badge.atac, .network-icon.atac { background: var(--atac); }
+.route-badge.metro-a, .network-icon.metro { background: var(--metro-a); }
+.route-badge.metro-b { background: var(--metro-b); }
+.route-badge.metro-c { background: var(--metro-c); }
+.network-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--chip); color: #fff; font-size: 1rem; box-shadow: var(--shine); }
 .motorway-badge { background: var(--road); }
 
 .details > div { display: flex; justify-content: space-between; gap: var(--pad); padding: var(--row) 0; margin: 0 var(--pad); }
@@ -277,7 +288,7 @@ li.row .icon-button.active { color: var(--signal); }
 .segments span { flex: 1; display: grid; place-items: center; min-height: 40px; padding: 0.25rem var(--near); border-radius: var(--capsule); text-wrap: balance; font-size: 0.9rem; font-weight: 600; text-align: center; }
 .segments input:checked + span { background: var(--chip); color: #fff; box-shadow: var(--shine), 0 2px 8px rgb(10 42 77 / 0.25); }
 .segments input:focus-visible + span { outline: 3px solid var(--tint); outline-offset: 2px; }
-.segments label:last-child input:checked + span { background: linear-gradient(#ffe26a, var(--signal)); color: var(--on-signal); }
+.segments.sides label:last-child input:checked + span { background: linear-gradient(#ffe26a, var(--signal)); color: var(--on-signal); }
 /* Il pallino è quello della fermata nelle corse */
 .side-note { display: flex; align-items: center; gap: var(--row); min-height: 60px; padding: var(--row) 0.25rem var(--row) var(--pad); }
 .side-note::before { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--tint); }
@@ -285,6 +296,28 @@ li.row .icon-button.active { color: var(--signal); }
 .side-note.other::before { background: var(--signal); }
 .side-note strong, .side-note span { display: block; }
 .side-note span { font-size: 0.875rem; color: var(--muted); }
+
+/* Metro: orari per direzione */
+.metro-direction { display: grid; gap: var(--row); padding: var(--pad); }
+.metro-direction h4 { display: flex; align-items: center; gap: var(--near); margin: 0; font-size: 1.05rem; line-height: 1.25; }
+.metro-lines { display: flex; gap: 0.25rem; }
+.metro-direction ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: var(--near); margin: 0; padding: 0; list-style: none; }
+.metro-direction li a { display: grid; place-items: center; min-height: var(--control); border-radius: var(--capsule); background: var(--fill); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; }
+
+/* Percorsi con cambio */
+.primary .aside { margin-left: 0.35rem; font-weight: 400; }
+.connection summary { cursor: pointer; list-style: none; }
+.connection summary::-webkit-details-marker { display: none; }
+.connection summary > .chevron { transition: rotate 200ms; }
+.connection[open] summary > .chevron { rotate: 180deg; }
+.connection summary:focus-visible { outline: 3px solid var(--tint); outline-offset: -3px; border-radius: var(--radius); }
+.tags .chevron { margin: 0 -0.25rem; font-size: 0.85rem; }
+.steps { display: grid; gap: var(--near); margin: 0; padding: 0 var(--pad) var(--pad); list-style: none; }
+.ride { display: grid; gap: var(--near); padding: var(--row); border-radius: calc(var(--radius) - var(--near)); background: var(--fill); color: inherit; text-decoration: none; }
+.ride-stop { display: grid; grid-template-columns: 3rem 1fr; gap: var(--near); }
+.ride-stop time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.walk { display: flex; align-items: center; gap: var(--near); padding: 0 var(--row); font-size: 0.875rem; color: var(--muted); }
+.walk svg { font-size: 1.2rem; }
 
 /* Campi */
 .field { display: flex; align-items: center; justify-content: space-between; gap: var(--near); min-height: 52px; margin-left: var(--pad); padding: var(--near) var(--pad) var(--near) 0; }
@@ -346,7 +379,9 @@ li.row .icon-button.active { color: var(--signal); }
 .countdown { font-size: 2.15rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .departs { margin-top: 0.3rem; font-size: 1.05rem; }
 .departs time { font-weight: 700; }
-.next-bus-main .route-badge { padding: 0.3rem 0.7rem; background: #fff; color: var(--cotral); font-size: 1rem; box-shadow: none; }
+.next-bus-main .route-badge { padding: 0.3rem 0.7rem; font-size: 1rem; }
+/* Le etichette blu si perderebbero sulla card dello stesso colore */
+.next-bus-main .route-badge:is(.cotral, .metro-b) { background: #fff; color: var(--cotral); box-shadow: none; }
 
 .route-line { --rail: 3.9rem; position: relative; margin: var(--pad) 0 0; padding: 0; list-style: none; }
 .route-line li { position: relative; display: grid; grid-template-columns: 2.9rem 1fr; gap: 2rem; padding-bottom: 0.95rem; color: #d9e9fb; }
@@ -370,6 +405,8 @@ li.row .icon-button.active { color: var(--signal); }
 .next-bus-actions a + a { border-left: 0.5px solid rgb(255 255 255 / 0.35); }
 .next-bus-actions svg { font-size: 1.2rem; }
 
+/* I collegamenti restano nel colore del testo */
+.credits a { color: inherit; }
 .credits { margin-top: var(--near); display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); text-align: center; text-wrap: balance; }
 .credits p:first-child { font-weight: 600; }
 
@@ -419,6 +456,9 @@ li.row .icon-button.active { color: var(--signal); }
 .map-buttons button:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
 .map-buttons button:focus-visible { outline-offset: -4px; border-radius: 24px; }
 .map-zoom { left: var(--gap); top: var(--near); }
+/* Accanto ai pulsanti dello zoom */
+.map-filter { position: absolute; z-index: 500; left: calc(var(--gap) + 48px + var(--near)); right: var(--gap); top: var(--near); max-width: 24rem; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim), var(--float); }
+.map-filter span { padding: 0.25rem; font-size: 0.85rem; }
 .map-locate { right: var(--gap); bottom: calc(var(--bottom) + 2.25rem); }
 .map.leaflet-container .leaflet-control-attribution { margin: 0 var(--gap) var(--near) 0; padding: 0.1rem 0.6rem; border-radius: var(--capsule); color: var(--text); font-size: 0.7rem; white-space: nowrap; }
 .map .leaflet-control-attribution a { color: var(--tint); }

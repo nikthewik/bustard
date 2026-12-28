@@ -1,0 +1,1 @@
+{"fields":["id","agency","short_name","long_name","type","color","text_color","file","trips","has_shape"],"rows":[["rm:MEA","OP1","A",null,1,null,null,"rm_MEA",362,false],["rm:MEB","OP1","B",null,1,null,null,"rm_MEB",272,false],["rm:8","OP1","8",null,0,null,null,"rm_8",224,false],["rm:64","OP1","64",null,3,null,null,"rm_64",230,false]]}

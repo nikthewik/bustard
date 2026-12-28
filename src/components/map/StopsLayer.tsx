@@ -2,7 +2,8 @@ import type { Map as LeafletMap } from 'leaflet'
 import { useMemo, useState } from 'react'
 import { CircleMarker, Marker, useMap, useMapEvents } from 'react-leaflet'
 import type { LocatedStop } from '../../data/geo'
-import { clusterIcon, COTRAL } from './markers'
+import { stopNetwork } from '../../data/networks'
+import { clusterIcon, STOP_COLORS } from './markers'
 import { latLng, zoomToStop } from './view'
 
 /** Oltre questo numero di fermate visibili le raggruppiamo */
@@ -54,18 +55,21 @@ export function StopsLayer({ stops, onOpen }: { stops: LocatedStop[]; onOpen: (s
       />
     ))
   }
-  return visible.map((s) => (
-    <CircleMarker
-      key={s.id}
-      center={latLng(s)}
-      radius={7}
-      pathOptions={{ color: '#fff', weight: 2, fillColor: COTRAL, fillOpacity: 1 }}
-      eventHandlers={{
-        click: () => {
-          onOpen(s)
-          zoomToStop(map, s)
-        },
-      }}
-    />
-  ))
+  return visible.map((s) => {
+    const network = stopNetwork(s)
+    return (
+      <CircleMarker
+        key={s.id}
+        center={latLng(s)}
+        radius={network === 'metro' ? 11 : 7}
+        pathOptions={{ color: '#fff', weight: 2, fillColor: STOP_COLORS[network], fillOpacity: 1 }}
+        eventHandlers={{
+          click: () => {
+            onOpen(s)
+            zoomToStop(map, s)
+          },
+        }}
+      />
+    )
+  })
 }

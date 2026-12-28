@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Bustard is an offline-first PWA for Cotral (Lazio) bus timetables. There is no backend: a Rust CLI (`pipeline/`) run by a GitHub Action turns the GTFS feed into static files on the `data` branch, and the React app (`src/`) downloads them into IndexedDB.
+Bustard is an offline-first PWA for the timetables of Cotral (Lazio buses), ATAC (Rome buses and trams) and the Rome metro. There is no backend: a Rust CLI (`pipeline/`) run by a GitHub Action turns the GTFS feeds into static files on the `data` branch, and the React app (`src/`) downloads them into IndexedDB.
 
 ## Commands
 
@@ -24,6 +24,7 @@ cargo test --locked
 cargo test --locked converts_fixture_feed   # single test, by name
 cargo test --locked --test cli              # end-to-end tests only (zip tests/fixtures/mini and run the binary)
 cargo run --release -- --input feed.zip --out dist   # without --input it downloads the official feed
+cargo run --release -- --network rome --out dist-rome          # ATAC and metro
 ```
 
 Build-time env vars: `VITE_GTFS_BASE_URL` selects the data source (e.g. `https://raw.githubusercontent.com/nikthewik/bustard/data/`); unset means the sample data. A git-ignored `.env.local` may set it, so check there before assuming which data the dev server shows. `BASE_PATH=/bustard/` is for GitHub Pages.
@@ -36,11 +37,11 @@ Pull requests to `main` run `.github/workflows/checks.yml` (lint, type-check, bu
 
 ## Data flow
 
-1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
-2. `.github/workflows/gtfs-data.yml` runs daily and publishes to `data` only if `data_version` changed. That branch is a single force-pushed commit; never edit it by hand. **A push to `main` that touches `pipeline/**` or the workflow also publishes**, so format changes reach clients immediately.
-3. `src/data/importer.ts` compares `meta.json`'s `data_version` with the stored one and, if different, downloads `bundle.ndjson.gz` (line 1: common tables; then one line per route). If `meta.json` has no `bundle` (the sample data), it falls back to fetching the separate files.
-4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Favorites and recent searches are not in `datasetTables()` and survive updates.
-5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/`; they never fetch timetables themselves. `timetable.ts` has the shared building blocks (active services, routes of a stop, boarding positions, arrivals), used by `queries.ts` (departures, journeys, trips), `stopSearch.ts` (stop picker) and `nearby.ts` (Home).
+1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `rome::adapt` (only with `--network rome`) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
+2. `.github/workflows/gtfs-data.yml` runs daily and publishes to `data` only if a `data_version` changed: Cotral in the root, Rome in `roma/`. If the Rome conversion fails, Cotral is still published and the old `roma/` is kept. That branch is a single force-pushed commit; never edit it by hand. **A push to `main` that touches `pipeline/**` or the workflow also publishes**, so format changes reach clients immediately.
+3. `src/data/importer.ts` syncs the two datasets one after the other (`SOURCES`); a failure in one doesn't stop the other. For each it compares `meta.json`'s `data_version` with the stored one and, if different, downloads `bundle.ndjson.gz` (line 1: common tables; then one line per route). If `meta.json` has no `bundle` (the sample data), it falls back to fetching the separate files.
+4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Both datasets share the same tables: the rows to replace are recognized by the `rm:` prefix of Rome ids (`clearSource`). Favorites and recent searches are not in `datasetTables()` and survive updates.
+5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/`; they never fetch timetables themselves. `timetable.ts` has the shared building blocks (active services, routes of a stop, boarding positions, arrivals), used by `queries.ts` (departures, journeys, trips), `stopSearch.ts` (stop picker) and `nearby.ts` (Home). Trips with changes come from `connections.ts`, which loads the data, and `planner.ts`, a RAPTOR-style search with no database access.
 
 The single bundle is deliberate: fetching route files one by one meant thousands of requests per sync, which is slow and risks raw.githubusercontent.com rate limits.
 
@@ -49,8 +50,9 @@ The single bundle is deliberate: fetching route files one by one meant thousands
 The format is specified in `pipeline/README.md` and implemented in several places that must stay in step: `pipeline/src/export.rs`, `src/data/types.ts`, `src/data/importer.ts` and `scripts/make-sample-data.mjs`.
 
 - Bundle layout changes: bump `BUNDLE_FORMAT` in `export.rs`. It is hashed into `data_version`; without the bump, unchanged timetables would not be republished.
-- Breaking changes: bump `SCHEMA_VERSION` in `export.rs` and `SUPPORTED_SCHEMA` in `importer.ts`. The app refuses any other version and keeps its saved data.
-- Clients re-import only when `data_version` changes. The sample data has a hardcoded one (`sample-2`), so change it in the script when the sample data changes. Likewise, changing only what the importer stores does not refresh existing clients.
+- There are two schemas: 1 for Cotral, 2 (compact, see `pipeline/README.md`) for Rome. Installed apps read Cotral as schema 1, so keep it.
+- Breaking changes: bump the schema constant in `export.rs` and the matching `schema` in `importer.ts`. The app refuses any other version and keeps its saved data.
+- Clients re-import only when `data_version` changes. The sample data has hardcoded ones (`sample-2`, and `sample-1` for Rome), so change it in the script when the sample data changes. Likewise, changing only what the importer stores does not refresh existing clients.
 - IndexedDB schema changes: add a new `this.version(n)` in `src/data/db.ts`; don't edit existing versions.
 
 ## Domain conventions
@@ -59,12 +61,18 @@ The format is specified in `pipeline/README.md` and implemented in several place
 - A trip's `pattern` indexes into its route's `patterns` (stop id sequences), and `departures[i]` belongs to stop `i` of that pattern. Arrival is `departures[i] - dwell[i]`; `dwell` is `null` when it is always zero.
 - Route ids are not safe file names: use the route's `file` field for `routes/<file>.json`.
 - Cotral omits the headsign; `queries.ts` falls back to the name of the trip's last stop.
-- Raw stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel` (one line), `stopHeading` (title and detail) or `routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
+- Three networks (`src/data/networks.ts`): `cotral`, `atac` (all city buses and trams, whatever the operator) and `metro`. Get them with `stopNetwork` and `routeNetwork`, never from the agency.
+- ATAC names are upper case and abbreviated (`P.ZA VENEZIA (MA)`): `cityName` in `names.ts` expands them. `headsignOf` gives the destination of any trip.
+- A metro station is a single stop, with its lines in `stop.metro`. The pipeline merges the platforms and fixes the names.
+- Rome trips have no id in the data: the importer derives one from line, terminus and times. Don't show it as a trip number.
+- Always read services through `serviceDays`, which includes yesterday's trips after midnight: ATAC and metro run past 24:00 every day.
+- `planner.ts` allows up to three vehicles. `connections.ts` loads only the lines near the two ends plus the whole metro, so it misses trips that need a bus, another bus and then something else. Loading every line would be too slow on a phone.
+- Raw Cotral stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel` (one line), `stopHeading` (title and detail) or `routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
 - Cotral lists each side of a road as its own stop, with the same name and a different code. `src/data/groups.ts` treats same-named stops within 150 m as one: search, departures and journeys work on the whole group (`stopGroup`), while results carry the exact `stop` to board at. Favorites and nicknames belong to the single saved stop, never to the opposite one, and the map keeps stops separate.
 - The feed does not say whether a trip uses the motorway. `pipeline/src/motorway.rs` works it out by matching shapes with OpenStreetMap geometry (`pipeline/data/motorways.json`) and exports a `motorways` list per trip: `[]` means none, `null` or missing means unknown, and the UI then shows nothing.
 - `src/data/favoritesBackup.ts` exports and imports favorites as JSON (`app`, `type`, `version`, `favorites`). Imports merge: they never remove favorites, and the file's nickname wins. Files already exported must stay readable, so bump its `VERSION` only for breaking changes and keep reading the older ones. On touch devices export goes through the share sheet, because downloads in an installed iOS app open a preview with no way back.
 - `src/data/nearby.ts` picks the Home trips by waiting time plus walking time. It works with absolute timestamps and also checks yesterday's service, for trips after midnight.
-- Cotral publishes no explicit license: keep the "Dati: Cotral S.p.A." credit (Home footer) and don't present the data as official.
+- Cotral publishes no explicit license: keep the "Dati: Cotral S.p.A." credit (Home footer) and don't present the data as official. Rome data is CC BY-SA: keep the credit to Roma Servizi per la Mobilità and the license link next to it.
 
 ## Code conventions
 
@@ -86,7 +94,7 @@ All styles are in `src/index.css`, with the tokens at the top.
 - Colors come from the app icon and have a dark variant. The icon has three hand-edited sources in `public/`: `favicon.svg` (rounded), `icon.svg` (iOS, full square) and `maskable-icon.svg` (Android). Change them together, then run `generate-pwa-assets`.
 - iOS paints the notch and bottom areas with a single color. So `--bar` must match `theme-color` in `index.html` (light and dark) and, for the light value, the manifest colors in `vite.config.ts`, and the page gradient (`--bg`) must start and end with it. In the installed app iOS reads that color only at launch: if the theme changes while the app is open, the notch area stays the old color until it is reopened. Updating the meta tag from JavaScript doesn't help.
 - The look follows Liquid Glass, with one material in three forms: blurred (`--glass`) only for what floats over content (tab bar, back button, map controls, popups, dialogs); translucent (`--surface`, no `backdrop-filter`, to keep scrolling smooth) for cards, lists and page controls; tinted (with `--shine`) for primary buttons, badges and the next-bus card. Controls inside a surface use `--fill`, not another glass layer.
-- White text on color uses `--chip` (route badges, selected segment) or `--road` (motorway), which are lighter in the dark theme so that they stand out from the blue surfaces. Route badges ignore the feed's route color on purpose: Cotral uses the same one for every route. Windows and popups over other content use `--dense`.
+- White text on color uses `--chip` (route badges, selected segment) or `--road` (motorway), which are lighter in the dark theme so that they stand out from the blue surfaces. Route badges ignore the feed's route color on purpose (Cotral uses the same one for every route, ATAC has none): blue is Cotral, `--atac` red, `--metro-a/b/c` the official line colors darkened to keep white text readable. The map repeats them in `markers.ts`. Windows and popups over other content use `--dense`.
 - Yellow (`--signal`) marks where to board and the favorites. Small yellow text is unreadable on light surfaces: use `--star` for text there.
 - Spacing comes from tokens (`--gap` between blocks, `--pad` inside surfaces, `--row`, `--near`), radii from `--radius` and `--capsule`. `.page` spaces its children with `gap`: don't add margins to them. The header, status line and pages share the same 640px column, left-aligned.
 - Button labels never wrap, and `names.ts` keeps short parentheses like "(Metro B)" on one line. Check layouts down to 320px wide.

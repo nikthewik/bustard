@@ -39,8 +39,26 @@ export interface RouteFile {
   route: string
   /** sequenze di stop_id; ogni corsa ne usa una */
   patterns: string[][]
-  /** fields: id,service,headsign,short_name,direction,pattern,shape,departures,dwell,motorways */
+  /**
+   * schema 1: id,service,headsign,short_name,direction,pattern,shape,departures,dwell,motorways
+   * schema 2: service,headsign,direction,pattern,profile,start,dwell
+   */
   trips: Columnar
+  /** solo schema 2: secondi dalla partenza a ogni fermata, in comune tra più corse */
+  profiles?: number[][]
+}
+
+/** Riga di `trips` nello schema 2 */
+export interface CompactTrip {
+  service: string
+  headsign: string | null
+  direction: number | null
+  pattern: number
+  /** indice in RouteFile.profiles */
+  profile: number
+  /** orario di partenza dal capolinea */
+  start: number
+  dwell: number[] | null
 }
 
 // ---- Righe decodificate, salvate in IndexedDB ----
@@ -51,8 +69,10 @@ export interface Stop {
   name: string
   lat: number | null
   lon: number | null
-  location_type: number | null
-  parent: string | null
+  location_type?: number | null
+  parent?: string | null
+  /** linee di una stazione della metro, es. ["A", "B"]; null o assente per le altre fermate */
+  metro?: string[] | null
 }
 
 export interface Route {
@@ -83,11 +103,11 @@ export interface Trip {
   id: string
   service: string
   headsign: string | null
-  short_name: string | null
+  short_name?: string | null
   direction: number | null
   /** indice in RouteData.patterns */
   pattern: number
-  shape: string | null
+  shape?: string | null
   /** departures[i] = orario alla fermata patterns[pattern][i] */
   departures: number[]
   /** arrivo = partenza - dwell[i] */
@@ -108,7 +128,8 @@ export interface StopRoutes {
   route_ids: string[]
 }
 
-export type MetaRow = MetaFile & { key: 'dataset' }
+/** "dataset" sono gli orari Cotral: il nome è rimasto da quando erano gli unici */
+export type MetaRow = MetaFile & { key: 'dataset' | 'roma' }
 
 export type FavoriteKind = 'stop' | 'journey'
 

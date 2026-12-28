@@ -1,6 +1,7 @@
 import { IoMapOutline, IoTimeOutline, IoWalk } from 'react-icons/io5'
 import { MdOutlineAltRoute } from 'react-icons/md'
 import { Link } from 'react-router-dom'
+import { routeNetwork } from '../data/networks'
 import { motorwayInfo, stopLabel, type Nicknames } from '../data/names'
 import type { NextTrip } from '../data/nearby'
 import { formatClock, formatDistance, formatMinutes } from '../data/time'
@@ -35,6 +36,8 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
   const minutes = minutesUntil(next.departure, now)
   const motorway = motorwayInfo(trip)
   const advice = walkAdvice(next, now)
+  /** Le corse di Roma non hanno un numero da mostrare */
+  const hasNumber = !!route && routeNetwork(route) === 'cotral'
   const tomorrow = new Date(next.departure).getDate() !== new Date(now).getDate()
   const startsHere = origin?.id === stop.id && next.originTime === next.departure
   const end = (at: Stop, time: number) => (
@@ -74,26 +77,30 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
         </ol>
       </Link>
 
-      <ul className="facts">
-        {advice && (
-          <li>
-            <IoWalk />
-            {advice}
-          </li>
-        )}
-        {motorway && (
-          <li>
-            <MdOutlineAltRoute />
-            <span>{motorway.uses ? <>Fa l&apos;autostrada <MotorwayBadge trip={trip} /></> : motorway.label}</span>
-          </li>
-        )}
-        <li>
-          <span className="hash" aria-hidden="true">
-            #
-          </span>
-          Corsa n. {trip.id}
-        </li>
-      </ul>
+      {(advice || motorway || hasNumber) && (
+        <ul className="facts">
+          {advice && (
+            <li>
+              <IoWalk />
+              {advice}
+            </li>
+          )}
+          {motorway && (
+            <li>
+              <MdOutlineAltRoute />
+              <span>{motorway.uses ? <>Fa l&apos;autostrada <MotorwayBadge trip={trip} /></> : motorway.label}</span>
+            </li>
+          )}
+          {hasNumber && (
+            <li>
+              <span className="hash" aria-hidden="true">
+                #
+              </span>
+              Corsa n. {trip.id}
+            </li>
+          )}
+        </ul>
+      )}
 
       <div className="next-bus-actions">
         <Link to={mapUrl(stop.id)}>

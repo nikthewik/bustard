@@ -15,7 +15,11 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn zip_fixture(dir: &Path) -> PathBuf {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
+    zip_feed(dir, "mini")
+}
+
+fn zip_feed(dir: &Path, name: &str) -> PathBuf {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
     let path = dir.join("feed.zip");
     let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
     let mut entries: Vec<_> = fs::read_dir(src).unwrap().map(|e| e.unwrap().path()).collect();
@@ -139,4 +143,48 @@ fn fails_on_expired_feed() {
     ]);
     assert_eq!(res.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&res.stderr).contains("expired"));
+}
+
+#[test]
+fn converts_rome_feed() {
+    let dir = tmp("rome");
+    let zip = zip_feed(&dir, "rome");
+    let out = dir.join("out");
+    let res = run(&[
+        "--network", "rome", "--input", zip.to_str().unwrap(), "--out", out.to_str().unwrap(), "--today", "20261228",
+    ]);
+    assert!(res.status.success(), "{}", String::from_utf8_lossy(&res.stderr));
+
+    let meta = read(out.join("meta.json"));
+    assert_eq!(meta["schema_version"], 2);
+    assert_eq!(meta["counts"]["trips"], 5, "equal trips are merged, past ones dropped");
+    assert_eq!(meta["coverage"]["start"], 20261228);
+
+    let stops = read(out.join("stops.json"));
+    let stop = |id: &str| stops["rows"].as_array().unwrap().iter().find(|r| r[0] == id).cloned();
+    let san_giovanni = stop("rm:M-san-giovanni").expect("platforms become one station");
+    assert_eq!(san_giovanni[1], Value::Null);
+    assert_eq!(san_giovanni[2], "San Giovanni");
+    assert_eq!(san_giovanni[3], 41.8856, "in the middle of its platforms");
+    assert_eq!(san_giovanni[5], serde_json::json!(["A", "C"]));
+    assert!(stop("rm:M-porta-metronia").is_some(), "station names are cleaned");
+    assert!(stop("rm:70001").unwrap()[5].is_null(), "a bus stop near a station stays separate");
+    assert!(stop("rm:70003").is_none(), "stops without trips are left out");
+
+    let routes = read(out.join("routes.json"));
+    let a = routes["rows"].as_array().unwrap().iter().find(|r| r[0] == "rm:MEA").unwrap();
+    assert_eq!(a[2], "A");
+
+    let a = read(out.join(format!("routes/{}.json", a[7].as_str().unwrap())));
+    let first = &a["trips"]["rows"][0];
+    assert!(first[1].is_null(), "metro trips use the name of the last station");
+    assert_eq!(a["patterns"][first[3].as_u64().unwrap() as usize], serde_json::json!(["rm:M-san-giovanni", "rm:M-anagnina"]));
+    assert_eq!(a["profiles"][first[4].as_u64().unwrap() as usize], serde_json::json!([0, 1200]));
+    assert_eq!(first[5], 21600);
+    let services = read(out.join("services.json"));
+    let service = services["rows"].as_array().unwrap().iter().find(|r| r[0] == first[0]).unwrap();
+    assert_eq!(service[4], serde_json::json!([20261228, 20261229]));
+
+    let bus = read(out.join("routes/rm_551.json"));
+    assert_eq!(bus["profiles"].as_array().unwrap().len(), 1, "running times are shared");
 }
