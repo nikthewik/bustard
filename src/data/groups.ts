@@ -1,5 +1,5 @@
 import { db } from './db'
-import { distanceMeters } from './geo'
+import { distanceMeters, hasPosition } from './geo'
 import type { Stop } from './types'
 
 /**
@@ -12,15 +12,15 @@ const MAX_DISTANCE = 150
 /** Nome senza il codice finale: "ARTENA | Campo Sportivo # 1021" → "ARTENA | Campo Sportivo" */
 const baseName = (stop: Stop) => stop.name.replace(/\s*#\s*\S+\s*$/, '').trim()
 
-const isNear = (a: Stop, b: Stop) =>
-  a.lat != null && a.lon != null && b.lat != null && b.lon != null &&
-  distanceMeters({ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }) <= MAX_DISTANCE
+const groupKey = (stop: Stop) => baseName(stop).toLowerCase()
+
+const isNear = (a: Stop, b: Stop) => hasPosition(a) && hasPosition(b) && distanceMeters(a, b) <= MAX_DISTANCE
 
 /** Divide le fermate in gruppi con lo stesso nome e vicine tra loro */
 export function groupStops(stops: Stop[]): Stop[][] {
   const byName = new Map<string, Stop[]>()
   for (const stop of stops) {
-    const key = baseName(stop).toLowerCase()
+    const key = groupKey(stop)
     const same = byName.get(key)
     if (same) same.push(stop)
     else byName.set(key, [stop])
@@ -52,11 +52,11 @@ export const isSameStop = (a: Stop, b: Stop) => groupStops([a, b]).length === 1
 export async function stopGroup(stopId: string): Promise<Stop[]> {
   const stop = await db.stops.get(stopId)
   if (!stop) return []
-  const name = baseName(stop).toLowerCase()
+  const name = groupKey(stop)
   const same = await db.stops
     .where('name')
     .startsWithIgnoreCase(name)
-    .filter((s) => baseName(s).toLowerCase() === name)
+    .filter((s) => groupKey(s) === name)
     .toArray()
   return groupStops(same).find((g) => g.some((s) => s.id === stopId)) ?? [stop]
 }

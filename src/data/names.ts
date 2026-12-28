@@ -12,7 +12,7 @@ function titleCase(text: string): string {
   })
 }
 
-export interface StopName {
+interface StopName {
   /** la parte che distingue la fermata, es. "Campo Sportivo" */
   title: string
   /** il comune, quando è separato dal resto */
@@ -24,7 +24,7 @@ export interface StopName {
 const keepTogether = (text: string) => text.replace(/\([^)]{1,14}\)/g, (part) => part.replaceAll(' ', '\u00a0'))
 
 /** I nomi Cotral sono come "ARTENA | Campo Sportivo # 1021" */
-export function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
+function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
   const match = /^(.*?)\s*#\s*(\S+)\s*$/.exec(stop.name)
   const [place, ...rest] = (match?.[1] ?? stop.name).split('|').map((s) => s.trim())
   const detail = rest.join(' ')
@@ -33,6 +33,13 @@ export function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
     place: detail ? titleCase(place) : undefined,
     code: stop.code ?? match?.[2],
   }
+}
+
+/** Nome su due righe: quello scelto dall'utente o quello ufficiale, poi comune e codice */
+export function stopHeading(stop: Stop, nickname?: string): { title: string; detail: string } {
+  const { title, place, code } = parseStopName(stop)
+  const detail = [nickname ? stopLabel(stop) : place, code && `codice\u00a0${code}`]
+  return { title: nickname ?? title, detail: detail.filter(Boolean).join(', ') }
 }
 
 export type Nicknames = ReadonlyMap<string, string>
@@ -55,7 +62,7 @@ export function routeName(route?: Route): string | undefined {
   return route?.long_name?.replace(/\s*#.*$/, '')
 }
 
-export interface MotorwayInfo {
+interface MotorwayInfo {
   uses: boolean
   /** testo del cartello: "A24", "A1 A24" o "AUTOSTRADA" se il nome non è noto */
   sign: string

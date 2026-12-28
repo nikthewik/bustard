@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5'
+import { IconButton } from './IconButton'
 
 interface Props<T> {
   items: T[]
@@ -107,17 +108,13 @@ export function CardDeck<T>({ items, itemKey, current, onChange, children }: Pro
       </div>
       {items.length > 1 && (
         <div className="deck-nav">
-          <button type="button" className="icon-button" disabled={index === 0} onClick={() => go(index - 1)} aria-label="Corsa precedente">
-            <IoChevronBack aria-hidden="true" />
-          </button>
+          <IconButton icon={IoChevronBack} label="Corsa precedente" disabled={index === 0} onClick={() => go(index - 1)} />
           <span className="deck-dots" aria-hidden="true">
             {items.map((item, i) => (
               <i key={itemKey(item)} className={i === index ? 'active' : undefined} />
             ))}
           </span>
-          <button type="button" className="icon-button" disabled={index === items.length - 1} onClick={() => go(index + 1)} aria-label="Corsa successiva">
-            <IoChevronForward aria-hidden="true" />
-          </button>
+          <IconButton icon={IoChevronForward} label="Corsa successiva" disabled={index === items.length - 1} onClick={() => go(index + 1)} />
           <span className="visually-hidden" aria-live="polite">
             Corsa {index + 1} di {items.length}
           </span>

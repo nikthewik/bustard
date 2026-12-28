@@ -99,8 +99,7 @@ pub fn validate(feed: &mut Feed, limits: &Limits, report: &mut Report) -> Covera
     // Routes without trips are useless to the app.
     let used: HashSet<&str> = feed.trips.iter().map(|t| t.route_id.as_str()).collect();
     let before = feed.routes.len();
-    let used_ids: HashSet<String> = used.iter().map(|s| s.to_string()).collect();
-    feed.routes.retain(|r| used_ids.contains(&r.id));
+    feed.routes.retain(|r| used.contains(r.id.as_str()));
     if before > feed.routes.len() {
         report.warn(format!("{} routes have no valid trips and were left out", before - feed.routes.len()));
     }

@@ -7,20 +7,20 @@ import type { BundleHeader, Columnar, MetaFile, Route, RouteData, RouteFile, Ser
  * VITE_GTFS_BASE_URL=https://raw.githubusercontent.com/nikthewik/bustard/data/
  * Senza variabile si usano i dati di esempio in public/sample-data/.
  */
-export const DATA_BASE_URL: string = import.meta.env.VITE_GTFS_BASE_URL || `${import.meta.env.BASE_URL}sample-data/`
+const DATA_BASE_URL: string = import.meta.env.VITE_GTFS_BASE_URL || `${import.meta.env.BASE_URL}sample-data/`
 export const USING_SAMPLE_DATA = !import.meta.env.VITE_GTFS_BASE_URL
 
 const SUPPORTED_SCHEMA = 1
 const ROUTE_FETCH_CONCURRENCY = 12
 const ROUTE_BATCH = 200
 
-const dataUrl = (file: string) => new URL(file, new URL(DATA_BASE_URL, location.href))
-
-async function getJson<T>(file: string): Promise<T> {
-  const res = await fetch(dataUrl(file), { cache: 'no-cache' })
+async function fetchData(file: string): Promise<Response> {
+  const res = await fetch(new URL(file, new URL(DATA_BASE_URL, location.href)), { cache: 'no-cache' })
   if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`)
-  return (await res.json()) as T
+  return res
 }
+
+const getJson = async <T>(file: string) => (await (await fetchData(file)).json()) as T
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length)
@@ -41,7 +41,7 @@ export interface SyncProgress {
   done: number
   total: number
 }
-export type ProgressFn = (progress: SyncProgress) => void
+type ProgressFn = (progress: SyncProgress) => void
 
 interface Dataset {
   header: Omit<BundleHeader, 'data_version'>
@@ -50,10 +50,10 @@ interface Dataset {
 
 /** Scarica un file intero, segnalando i byte ricevuti */
 async function getBytes(file: string, total: number, onProgress?: ProgressFn): Promise<Blob> {
-  const res = await fetch(dataUrl(file), { cache: 'no-cache' })
-  if (!res.ok || !res.body) throw new Error(`${file}: HTTP ${res.status}`)
+  const { body } = await fetchData(file)
+  if (!body) throw new Error(`${file}: risposta vuota`)
   const chunks: Uint8Array<ArrayBuffer>[] = []
-  const reader = res.body.getReader()
+  const reader = body.getReader()
   let done = 0
   for (;;) {
     const r = await reader.read()

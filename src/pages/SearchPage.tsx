@@ -1,23 +1,29 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { IoClose, IoSwapVertical, IoTimeOutline } from 'react-icons/io5'
-import { useSearchParams } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { DateField, Field } from '../components/Field'
+import { IconButton } from '../components/IconButton'
+import { ListSection } from '../components/ListSection'
+import { PageHead } from '../components/PageHead'
 import { StopPicker } from '../components/StopPicker'
 import { TripRow } from '../components/TripRow'
+import { TwoLines } from '../components/TwoLines'
 import { db } from '../data/db'
 import { useNicknames } from '../data/favorites'
+import { journeyId } from '../data/journeyId'
 import { stopLabel } from '../data/names'
 import { journeysBetween } from '../data/queries'
 import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../data/recentSearches'
-import { formatMinutes, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
+import { formatDuration, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import type { Stop } from '../data/types'
+import { useUrlParams } from '../hooks/useUrlParams'
 
 const currentTime = () => formatTime(secondsOfDay())
 
 /** Lo stato della ricerca sta anche nell'indirizzo, così tornando indietro si ritrova tutto */
 export default function SearchPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlParams()
   const [initial] = useState(() => ({ from: params.get('da'), to: params.get('a') }))
   const [loading, setLoading] = useState(!!(initial.from || initial.to))
   const [from, setFrom] = useState<Stop>()
@@ -28,19 +34,6 @@ export default function SearchPage() {
   const [formKey, setFormKey] = useState(0)
   const recent = useRecentSearches()
   const nicknames = useNicknames()
-
-  const setParam = (values: Record<string, string | undefined>) =>
-    setParams(
-      (old) => {
-        const next = new URLSearchParams(old)
-        for (const [key, value] of Object.entries(values)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        return next
-      },
-      { replace: true },
-    )
 
   useEffect(() => {
     let active = true
@@ -62,7 +55,7 @@ export default function SearchPage() {
   const choose = (nextFrom?: Stop, nextTo?: Stop) => {
     setFrom(nextFrom)
     setTo(nextTo)
-    setParam({ da: nextFrom?.id, a: nextTo?.id })
+    updateParams({ da: nextFrom?.id, a: nextTo?.id })
   }
   const chooseAll = (nextFrom?: Stop, nextTo?: Stop) => {
     choose(nextFrom, nextTo)
@@ -72,7 +65,8 @@ export default function SearchPage() {
     chooseAll()
     setDate(toInputDate(new Date()))
     setTime(currentTime())
-    setParam({ da: undefined, a: undefined, data: undefined, ora: undefined })
+    // Tutti insieme: due aggiornamenti di seguito partono dallo stesso indirizzo e vale solo l'ultimo
+    updateParams({ da: undefined, a: undefined, data: undefined, ora: undefined })
   }
 
   const [h, m] = time.split(':').map(Number)
@@ -85,53 +79,44 @@ export default function SearchPage() {
 
   return (
     <section className="page">
-      <div className="page-head">
-        <h2>Cerca una corsa</h2>
+      <PageHead title="Cerca una corsa">
         {(from || to) && (
           <button type="button" className="text-button" onClick={reset}>
             Azzera
           </button>
         )}
-      </div>
+      </PageHead>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="card journey-fields" key={formKey}>
           <StopPicker label="Da" value={from} onChange={(s) => choose(s, to)} />
           <StopPicker label="A" from={from} value={to} onChange={(s) => choose(from, s)} />
-          <button type="button" className="icon-button swap" onClick={() => chooseAll(to, from)} aria-label="Inverti partenza e arrivo" title="Inverti">
-            <IoSwapVertical aria-hidden="true" />
-          </button>
+          <IconButton icon={IoSwapVertical} label="Inverti partenza e arrivo" title="Inverti" className="swap" onClick={() => chooseAll(to, from)} />
         </div>
         <div className="card split">
-          <label className="field">
-            <span>Data</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => {
-                if (!e.target.value) return
-                setDate(e.target.value)
-                setParam({ data: e.target.value })
-              }}
-            />
-          </label>
-          <label className="field">
-            <span>Dalle</span>
+          <DateField
+            value={date}
+            onChange={(value) => {
+              setDate(value)
+              updateParams({ data: value })
+            }}
+          />
+          <Field label="Dalle">
             <input
               type="time"
               value={time}
               onChange={(e) => {
                 setTime(e.target.value)
-                setParam({ ora: e.target.value })
+                updateParams({ ora: e.target.value })
               }}
             />
-          </label>
+          </Field>
         </div>
       </form>
 
       {from && to && (
         <div className="list-head">
           <h3 className="list-title">Corse dirette</h3>
-          <FavoriteButton kind="journey" refId={`${from.id}>${to.id}`} label={`${stopLabel(from)} → ${stopLabel(to)}`} />
+          <FavoriteButton kind="journey" refId={journeyId(from.id, to.id)} label={`${stopLabel(from)} → ${stopLabel(to)}`} />
         </div>
       )}
 
@@ -139,40 +124,33 @@ export default function SearchPage() {
         <p className="empty">Scegli da dove parti e dove vai per vedere le corse dirette.</p>
       )}
       {!(from && to) && !loading && recent.length > 0 && (
-        <>
-          <div className="list-head">
-            <h3 className="list-title">Ricerche recenti</h3>
+        <ListSection
+          title="Ricerche recenti"
+          action={
             <button type="button" className="text-button" onClick={() => void forgetAllSearches()}>
               Elimina tutte
             </button>
-          </div>
-          <ul className="list">
-            {recent.map((r) => {
-              const fromLabel = stopLabel(r.from, nicknames)
-              const toLabel = stopLabel(r.to, nicknames)
-              return (
-                <li key={r.id} className="row">
-                  <button type="button" className="row-link" onClick={() => chooseAll(r.from, r.to)}>
-                    <IoTimeOutline className="row-icon" aria-hidden="true" />
-                    <span className="two-lines">
-                      <span className="primary">{toLabel}</span>
-                      <span className="secondary">Da {fromLabel}</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Elimina la ricerca da ${fromLabel} a ${toLabel}`}
-                    title="Elimina"
-                    onClick={() => void forgetSearch(r.id)}
-                  >
-                    <IoClose aria-hidden="true" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+          }
+        >
+          {recent.map((r) => {
+            const fromLabel = stopLabel(r.from, nicknames)
+            const toLabel = stopLabel(r.to, nicknames)
+            return (
+              <li key={r.id} className="row">
+                <button type="button" className="row-link" onClick={() => chooseAll(r.from, r.to)}>
+                  <IoTimeOutline className="row-icon" />
+                  <TwoLines primary={toLabel} secondary={`Da ${fromLabel}`} />
+                </button>
+                <IconButton
+                  icon={IoClose}
+                  label={`Elimina la ricerca da ${fromLabel} a ${toLabel}`}
+                  title="Elimina"
+                  onClick={() => void forgetSearch(r.id)}
+                />
+              </li>
+            )
+          })}
+        </ListSection>
       )}
       {results?.length === 0 && (
         <p className="empty">
@@ -190,7 +168,7 @@ export default function SearchPage() {
             time={formatTime(j.departure)}
             title={`Arrivo ${formatTime(j.arrival)}`}
             detail={`Direzione ${j.headsign}${from && j.stop.id !== from.id ? '. Si sale alla fermata opposta' : ''}`}
-            aside={formatMinutes(Math.round((j.arrival - j.departure) / 60))}
+            aside={formatDuration(j.arrival - j.departure)}
           />
         ))}
       </ul>

@@ -150,7 +150,9 @@ cargo run --release -- --out dist
 src/
   pages/        Home, map, search, favorites, stop and trip pages
   components/   shared UI components
-  data/         IndexedDB schema, importer, queries and hooks
+  hooks/        position, sync, URL state and scroll memory
+  data/         IndexedDB schema, importer and queries
+  links.ts      page addresses
   index.css     design tokens and all the styles
 pipeline/       Rust CLI that converts the GTFS feed
 scripts/        sample data generator

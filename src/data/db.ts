@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Favorite, MetaRow, RecentSearch, Route, RouteData, Service, Stop, StopRoutes } from './types'
 
-export class BustardDB extends Dexie {
+class BustardDB extends Dexie {
   stops!: EntityTable<Stop, 'id'>
   routes!: EntityTable<Route, 'id'>
   services!: EntityTable<Service, 'id'>

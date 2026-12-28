@@ -120,6 +120,16 @@ fn get(rec: &csv::StringRecord, col: Option<usize>) -> &str {
     col.and_then(|c| rec.get(c)).unwrap_or("").trim()
 }
 
+/// The id in row `i`, or an error in the report when it is empty.
+fn required_id<'a>(t: &'a Table, i: usize, col: Option<usize>, field: &str, report: &mut Report) -> Option<&'a str> {
+    let id = get(&t.rows[i], col);
+    if id.is_empty() {
+        report.error(format!("{} line {}: empty {field}", t.name, i + 2));
+        return None;
+    }
+    Some(id)
+}
+
 struct Archive {
     files: HashMap<String, Vec<u8>>,
 }
@@ -256,11 +266,9 @@ pub fn load(bytes: &[u8], report: &mut Report) -> Result<Feed> {
     );
     let mut stops = Vec::with_capacity(t.rows.len());
     for (i, r) in t.rows.iter().enumerate() {
-        let id = get(r, c_id);
-        if id.is_empty() {
-            report.error(format!("stops.txt line {}: empty stop_id", i + 2));
+        let Some(id) = required_id(&t, i, c_id, "stop_id", report) else {
             continue;
-        }
+        };
         let lat = get(r, c_lat).parse::<f64>().unwrap_or(f64::NAN);
         let lon = get(r, c_lon).parse::<f64>().unwrap_or(f64::NAN);
         stops.push(Stop {
@@ -287,11 +295,9 @@ pub fn load(bytes: &[u8], report: &mut Report) -> Result<Feed> {
     );
     let mut routes = Vec::with_capacity(t.rows.len());
     for (i, r) in t.rows.iter().enumerate() {
-        let id = get(r, c_id);
-        if id.is_empty() {
-            report.error(format!("routes.txt line {}: empty route_id", i + 2));
+        let Some(id) = required_id(&t, i, c_id, "route_id", report) else {
             continue;
-        }
+        };
         let route_type = match get(r, c_type).parse() {
             Ok(v) => v,
             Err(_) => {
@@ -325,11 +331,9 @@ pub fn load(bytes: &[u8], report: &mut Report) -> Result<Feed> {
     );
     let mut trips = Vec::with_capacity(t.rows.len());
     for (i, r) in t.rows.iter().enumerate() {
-        let id = get(r, c_id);
-        if id.is_empty() {
-            report.error(format!("trips.txt line {}: empty trip_id", i + 2));
+        let Some(id) = required_id(&t, i, c_id, "trip_id", report) else {
             continue;
-        }
+        };
         trips.push(Trip {
             id: id.to_owned(),
             route_id: get(r, c_route).to_owned(),

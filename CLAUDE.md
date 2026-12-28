@@ -40,7 +40,7 @@ Pull requests to `main` run `.github/workflows/checks.yml` (lint, type-check, bu
 2. `.github/workflows/gtfs-data.yml` runs daily and publishes to `data` only if `data_version` changed. That branch is a single force-pushed commit; never edit it by hand. **A push to `main` that touches `pipeline/**` or the workflow also publishes**, so format changes reach clients immediately.
 3. `src/data/importer.ts` compares `meta.json`'s `data_version` with the stored one and, if different, downloads `bundle.ndjson.gz` (line 1: common tables; then one line per route). If `meta.json` has no `bundle` (the sample data), it falls back to fetching the separate files.
 4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Favorites and recent searches are not in `datasetTables()` and survive updates.
-5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/queries.ts`; they never fetch timetables themselves.
+5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/`; they never fetch timetables themselves. `timetable.ts` has the shared building blocks (active services, routes of a stop, boarding positions, arrivals), used by `queries.ts` (departures, journeys, trips), `stopSearch.ts` (stop picker) and `nearby.ts` (Home).
 
 The single bundle is deliberate: fetching route files one by one meant thousands of requests per sync, which is slow and risks raw.githubusercontent.com rate limits.
 
@@ -67,11 +67,15 @@ The format is specified in `pipeline/README.md` and implemented in several place
 
 ## Code conventions
 
+- `src/pages/` composes the pages; `src/components/` has the shared pieces (`PageHead`, `ListSection`, `TwoLines`, `TripRow`, `Notice`, `IconButton`, `DateField`…) and `src/hooks/` the hooks that don't read the database. Reuse them before writing new markup.
+- Build links with `src/links.ts` and journey ids (`from>to`) with `src/data/journeyId.ts`.
+- Icons get `aria-hidden` from the `IconContext` in `App.tsx`. An icon that carries meaning on its own needs `role="img"`, `aria-hidden={false}` and a label, like the star in `StopPicker`.
+- Stops may lack coordinates: narrow them with `hasPosition` (`src/data/geo.ts`) instead of using `!`.
 - UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments), all Markdown docs, workflows and commit messages are in English.
-- The app uses `HashRouter`. Ids in links go through `encodeURIComponent`.
-- Going back must restore the page as the user left it. Keep page state (search fields, date, side of the road) in the URL with `setParams(..., { replace: true })`; `src/useScrollMemory.ts` restores the scroll position per URL, and `MapPage` keeps its view and open stop in the module-level `saved` object.
+- The app uses `HashRouter`.
+- Going back must restore the page as the user left it. Keep page state (search fields, date, side of the road) in the URL with `useUrlParams`, updating all the parameters in one call (two calls in a row both start from the old URL, so the first is lost); `src/hooks/useScrollMemory.ts` restores the scroll position per URL, and `MapPage` keeps its view and open stop in the module-level `saved` object (`src/components/map/view.ts`).
 - Motorway trips are marked with `MotorwayBadge` (green, with the road name, e.g. "A24", or "AUTOSTRADA" if unknown).
-- `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; don't import Leaflet elsewhere.
+- `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; import Leaflet only there and in `src/components/map/`.
 - The service worker precaches only the app shell (plus a limited OSM tile cache). Timetables belong in IndexedDB, not in Workbox caches.
 
 ## Design

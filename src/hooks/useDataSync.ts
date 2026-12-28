@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { syncData, type SyncProgress, type SyncStatus } from './importer'
+import { syncData, type SyncProgress, type SyncStatus } from '../data/importer'
 
 export interface SyncState {
   status: SyncStatus | 'syncing' | 'idle'
   progress?: SyncProgress
-  error?: string
   retry: () => void
 }
 
@@ -12,18 +11,16 @@ export interface SyncState {
 export function useDataSync(): SyncState {
   const [status, setStatus] = useState<SyncState['status']>('idle')
   const [progress, setProgress] = useState<SyncState['progress']>()
-  const [error, setError] = useState<string>()
   const running = useRef(false)
 
   const run = useCallback(async () => {
     if (running.current) return
     running.current = true
     setStatus('syncing')
-    setError(undefined)
     try {
       setStatus(await syncData(setProgress))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      console.error('[bustard] aggiornamento orari non riuscito', err)
       setStatus('error')
     } finally {
       setProgress(undefined)
@@ -39,5 +36,5 @@ export function useDataSync(): SyncState {
     return () => window.removeEventListener('online', run)
   }, [run])
 
-  return { status, progress, error, retry: run }
+  return { status, progress, retry: run }
 }

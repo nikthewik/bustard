@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { IoStar } from 'react-icons/io5'
 import { useNicknames } from '../data/favorites'
 import { stopLabel } from '../data/names'
-import { reachableStops, searchStops } from '../data/queries'
+import { reachableStops, searchStops } from '../data/stopSearch'
 import type { Stop } from '../data/types'
 import { StopTitle } from './StopTitle'
 
@@ -77,8 +77,8 @@ export function StopPicker({ label, value, onChange, from }: Props) {
                   setOpen(false)
                 }}
               >
-                <StopTitle stop={s} nickname={nicknames.get(s.id)} showCode />
-                {nicknames.has(s.id) && <IoStar className="starred" aria-label="Preferita" />}
+                <StopTitle stop={s} nickname={nicknames.get(s.id)} />
+                {nicknames.has(s.id) && <IoStar className="starred" role="img" aria-hidden={false} aria-label="Preferita" />}
               </button>
             </li>
           ))}

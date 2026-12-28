@@ -38,6 +38,9 @@ export function formatMinutes(minutes: number): string {
   return m ? `${Math.floor(minutes / 60)} h ${m} min` : `${minutes / 60} h`
 }
 
+/** 5700 secondi → "1 h 35 min" */
+export const formatDuration = (seconds: number) => formatMinutes(Math.round(seconds / 60))
+
 /** Istante → "HH:MM" (ora locale) */
 export function formatClock(ms: number): string {
   return formatTime(secondsOfDay(new Date(ms)))

@@ -1,7 +1,14 @@
+import type { Stop } from './types'
+
 export interface Position {
   lat: number
   lon: number
 }
+
+/** Fermata con le coordinate: alcune, nei dati, non le hanno */
+export type LocatedStop = Stop & Position
+
+export const hasPosition = (stop: Stop): stop is LocatedStop => stop.lat != null && stop.lon != null
 
 export function distanceMeters(a: Position, b: Position): number {
   const rad = Math.PI / 180

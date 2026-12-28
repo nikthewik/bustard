@@ -12,7 +12,7 @@ export function RouteBadge({ route }: { route?: Route }) {
       }}
       title={routeName(route)}
     >
-      <IoBus aria-hidden="true" />
+      <IoBus />
       {route ? (route.short_name ?? route.id) : '?'}
     </span>
   )

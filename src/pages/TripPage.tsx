@@ -1,13 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { IoMapOutline } from 'react-icons/io5'
 import { MdOutlineAltRoute } from 'react-icons/md'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { MapLink } from '../components/MapLink'
 import { MotorwayBadge } from '../components/MotorwayBadge'
+import { PageHead } from '../components/PageHead'
 import { RouteBadge } from '../components/RouteBadge'
 import { useNicknames } from '../data/favorites'
+import { hasPosition } from '../data/geo'
 import { motorwayInfo, routeName, stopLabel } from '../data/names'
 import { tripStops } from '../data/queries'
-import { formatMinutes, formatTime } from '../data/time'
+import { formatDuration, formatTime } from '../data/time'
+import { stopUrl } from '../links'
 
 export default function TripPage() {
   const { routeId = '', tripId = '' } = useParams()
@@ -39,13 +42,12 @@ export default function TripPage() {
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h2>{trip.headsign ?? (last.stop ? stopLabel(last.stop) : routeName(route))}</h2>
-          <p className="subtitle">Da {first.stop ? stopLabel(first.stop) : first.stop_id}</p>
-        </div>
+      <PageHead
+        title={trip.headsign ?? (last.stop ? stopLabel(last.stop) : routeName(route))}
+        subtitle={`Da ${first.stop ? stopLabel(first.stop) : first.stop_id}`}
+      >
         <RouteBadge route={route} />
-      </div>
+      </PageHead>
 
       <dl className="card details">
         <div>
@@ -56,12 +58,12 @@ export default function TripPage() {
         </div>
         <div>
           <dt>Durata</dt>
-          <dd>{formatMinutes(Math.round((last.arrival - first.departure) / 60))}</dd>
+          <dd>{formatDuration(last.arrival - first.departure)}</dd>
         </div>
         {motorway && (
           <div>
             <dt>
-              <MdOutlineAltRoute aria-hidden="true" /> Autostrada
+              <MdOutlineAltRoute /> Autostrada
             </dt>
             <dd>{motorway.uses ? <MotorwayBadge trip={trip} /> : motorway.label}</dd>
           </div>
@@ -77,19 +79,16 @@ export default function TripPage() {
         {stops.map((s, i) => (
           <li key={`${s.stop_id}-${i}`} className={stopClass(i)}>
             <time className="time">{formatTime(i === 0 ? s.departure : s.arrival)}</time>
-            <Link to={`/fermata/${encodeURIComponent(s.stop_id)}`}>
+            <Link to={stopUrl(s.stop_id)}>
               {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
               {stopHint(i) && <small>{stopHint(i)}</small>}
             </Link>
-            {stopHint(i) && s.stop?.lat != null && (
-              <Link
-                to={`/mappa?fermata=${encodeURIComponent(s.stop_id)}`}
-                className="icon-button"
-                aria-label={`Mostra sulla mappa dove ${i === boardingIndex ? 'salire' : 'scendere'}`}
+            {stopHint(i) && s.stop && hasPosition(s.stop) && (
+              <MapLink
+                stopId={s.stop_id}
+                label={`Mostra sulla mappa dove ${i === boardingIndex ? 'salire' : 'scendere'}`}
                 title={i === boardingIndex ? 'Dove salire' : 'Dove scendere'}
-              >
-                <IoMapOutline aria-hidden="true" />
-              </Link>
+              />
             )}
           </li>
         ))}

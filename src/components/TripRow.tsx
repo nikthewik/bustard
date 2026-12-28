@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import { IoChevronForward } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
 import type { Route, Trip } from '../data/types'
+import { tripUrl } from '../links'
 import { MotorwayBadge } from './MotorwayBadge'
 import { RouteBadge } from './RouteBadge'
+import { TwoLines } from './TwoLines'
 
 interface Props {
   trip: Trip
@@ -19,25 +21,18 @@ interface Props {
 
 /** Riga di un elenco di corse: ora, destinazione, linea e autostrada */
 export function TripRow({ trip, route, stopId, alightId, time, title, detail, aside }: Props) {
-  const params = new URLSearchParams({ da: stopId })
-  if (alightId) params.set('a', alightId)
   return (
     <li>
-      <Link
-        to={`/corsa/${encodeURIComponent(route?.id ?? '')}/${encodeURIComponent(trip.id)}?${params}`}
-        className="row"
-      >
+      <Link to={tripUrl(route?.id ?? '', trip.id, stopId, alightId)} className="row">
         <time className="time">{time}</time>
-        <span className="two-lines">
-          <span className="primary">{title}</span>
-          {detail && <span className="secondary">{detail}</span>}
+        <TwoLines primary={title} secondary={detail}>
           <span className="tags">
             <RouteBadge route={route} />
             <MotorwayBadge trip={trip} />
             {aside && <span className="aside">{aside}</span>}
           </span>
-        </span>
-        <IoChevronForward className="chevron" aria-hidden="true" />
+        </TwoLines>
+        <IoChevronForward className="chevron" />
       </Link>
     </li>
   )
