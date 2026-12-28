@@ -75,7 +75,7 @@ Results show departure, arrival, duration and line. Change date and time, swap t
 <p align="center">
   <img src="docs/screenshots/trip.webp" alt="A trip with its timeline, where to board and where to get off" width="32%">
   <img src="docs/screenshots/stop.webp" alt="Departures from a stop, with a switch between the two sides of the road" width="32%">
-  <img src="docs/screenshots/favorites.webp" alt="Favorite stops named Lavoro and Università, and a saved journey" width="32%">
+  <img src="docs/screenshots/favorites.webp" alt="Favorite stops named Lavoro and Università, a saved journey, and the buttons to export and import them" width="32%">
 </p>
 
 ### The trip, stop by stop
@@ -96,7 +96,7 @@ Call a stop *Casa*, *Lavoro* or *Università*, and that name appears everywhere:
 
 Favorites and searches stay on your device. They survive timetable updates, which arrive on their own.
 
-To back up your favorites or move them to another device, export them to a `.json` file from the Favorites tab and import it there. Importing adds to what you already have and never removes anything.
+To back up your favorites or move them to another device, tap *Esporta* at the bottom of the tab to save them as a `.json` file, then *Importa* to read it back. Importing adds to what you already have and never removes anything.
 
 ## Install it
 
