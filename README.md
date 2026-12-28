@@ -96,6 +96,8 @@ Call a stop *Casa*, *Lavoro* or *Università*, and that name appears everywhere:
 
 Favorites and searches stay on your device. They survive timetable updates, which arrive on their own.
 
+To back up your favorites or move them to another device, export them to a `.json` file from the Favorites tab and import it there. Importing adds to what you already have and never removes anything.
+
 ## Install it
 
 Bustard is a web app, so there's no store to go through.

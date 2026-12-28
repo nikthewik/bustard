@@ -5,7 +5,10 @@ import type { Nicknames } from './names'
 import { indexById } from './timetable'
 import type { Favorite, FavoriteKind } from './types'
 
-const favoriteId = (kind: FavoriteKind, ref: string) => `${kind}:${ref}`
+/** Lunghezza massima del nome dato a una fermata */
+export const MAX_NICKNAME = 30
+
+export const favoriteId = (kind: FavoriteKind, ref: string) => `${kind}:${ref}`
 
 export const favoriteStops = () => db.favorites.where('kind').equals('stop')
 

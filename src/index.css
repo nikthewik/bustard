@@ -226,6 +226,11 @@ svg { flex: none; }
 .notice h3 { display: flex; align-items: center; gap: var(--near); font-size: 1.1rem; line-height: 1.25; text-wrap: balance; }
 .notice h3 svg { color: var(--tint); font-size: 1.35rem; }
 .notice p { color: var(--muted); text-wrap: pretty; }
+/* Sopra la barra in basso quando scorre in vista */
+.notice p[role='status'] { scroll-margin-bottom: calc(var(--bottom) + 2 * var(--gap)); }
+.notice p.problem { color: var(--danger); }
+/* Vuoto non occupa spazio, ma resta nella pagina per i lettori di schermo */
+.notice p:empty { position: absolute; }
 
 .list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .list:empty { display: none; }

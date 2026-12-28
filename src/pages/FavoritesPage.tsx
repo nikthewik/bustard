@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IoMapOutline, IoPencil, IoSearch, IoStarOutline } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { FavoritesBackup } from '../components/FavoritesBackup'
 import { IconButton } from '../components/IconButton'
 import { ListSection } from '../components/ListSection'
 import { Notice } from '../components/Notice'
@@ -86,6 +87,8 @@ export default function FavoritesPage() {
           })}
         </ListSection>
       )}
+
+      <FavoritesBackup favorites={[...favorites, ...journeys]} />
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}
     </section>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { removeFavorite, renameStop, useFavorite } from '../data/favorites'
+import { MAX_NICKNAME, removeFavorite, renameStop, useFavorite } from '../data/favorites'
 import { stopLabel } from '../data/names'
 import type { Stop } from '../data/types'
 
@@ -32,7 +32,7 @@ export function RenameDialog({ stop, onClose }: { stop: Stop; onClose: () => voi
           autoFocus
           autoComplete="off"
           enterKeyHint="done"
-          maxLength={30}
+          maxLength={MAX_NICKNAME}
           placeholder="Casa, Lavoro, Università…"
           aria-label="Nome della fermata"
           aria-describedby={`${id}-help`}
