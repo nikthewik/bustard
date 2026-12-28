@@ -11,6 +11,12 @@
   --cap-top: #18509f;
   --cap-bottom: #0f3a82;
   --signal: #ffc928;
+  --on-signal: #0a1f3d;
+  /* Blu e verde delle etichette e delle scelte attive: al buio più chiari, o si perdono nel blu delle superfici */
+  --chip: linear-gradient(var(--cap-top), var(--cap-bottom));
+  --road: linear-gradient(#007a40, #006534);
+  --switch-on: #1f6fd6;
+  --switch-off: #7d8ca1;
   --tint: #0b57b7;
   --tint-top: #2470d3;
   --on-tint: #fff;
@@ -23,6 +29,8 @@
   --surface: rgb(255 255 255 / 0.72);
   --glass: rgb(255 255 255 / 0.78);
   --solid: #fff;
+  /* Vetro denso, per finestre e riquadri con del testo sopra altri contenuti */
+  --dense: rgb(255 255 255 / 0.88);
   --fill: rgb(20 73 154 / 0.1);
   --text: #0a1f3d;
   --muted: #46566c;
@@ -35,7 +43,7 @@
   --blur: blur(20px) saturate(1.7);
   /* --star è per le scritte, che devono leggersi; le icone usano --signal con un bordo ambra */
   --star: #8a5b00;
-  --star-edge: #d08c00;
+  --star-edge: #b87a00;
   --danger: #b81f17;
   --warn-bg: #ffeebd;
   --error-bg: #fddedb;
@@ -70,9 +78,15 @@
     --bar: #081a34;
     --bg: linear-gradient(var(--bar) 14%, #0c2443 32%, #0e294c 50%, #0c2443 68%, var(--bar) 88%);
     --surface: rgb(150 195 255 / 0.12);
-    --glass: rgb(19 40 72 / 0.88);
+    --chip: linear-gradient(#2f74d0, #2059b3);
+    --road: linear-gradient(#00834a, #006f40);
+    --switch-on: #2f74d0;
+    --switch-off: #5b6f8c;
+    /* Più pieni che nel tema chiaro: sotto può esserci la mappa, che resta chiara */
+    --glass: rgb(19 41 74 / 0.92);
+    --dense: rgb(19 41 74 / 0.96);
     --solid: #13294a;
-    --fill: rgb(150 195 255 / 0.16);
+    --fill: rgb(150 195 255 / 0.13);
     --text: #fff;
     --muted: #a9bad0;
     --separator: rgb(190 215 255 / 0.18);
@@ -81,7 +95,7 @@
     --float: 0 8px 28px rgb(0 0 0 / 0.5);
     --star: var(--signal);
     --star-edge: var(--signal);
-    --danger: #ff8a80;
+    --danger: #ffa198;
     --warn-bg: #4a3a10;
     --error-bg: #571f1d;
   }
@@ -89,7 +103,7 @@
 
 /* Chi riduce le trasparenze o vuole più contrasto ha superfici piene */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --surface: var(--solid); --glass: var(--solid); --blur: none; }
+  :root { --surface: var(--solid); --glass: var(--solid); --dense: var(--solid); --blur: none; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -232,8 +246,8 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 
 /* Etichette: linea e, in verde come i cartelli, autostrada */
 .route-badge, .motorway-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: var(--capsule); color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; vertical-align: middle; box-shadow: var(--shine); }
-.route-badge { background: linear-gradient(var(--cap-top), var(--cap-bottom)); }
-.motorway-badge { background: linear-gradient(#007a40, #006534); }
+.route-badge { background: var(--chip); }
+.motorway-badge { background: var(--road); }
 
 .details > div { display: flex; justify-content: space-between; gap: var(--pad); padding: var(--row) 0; margin: 0 var(--pad); }
 .details > div + div { border-top: 0.5px solid var(--separator); }
@@ -256,9 +270,9 @@ li.row .icon-button.active { color: var(--signal); }
 .segments label { position: relative; flex: 1; display: flex; cursor: pointer; }
 .segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segments span { flex: 1; display: grid; place-items: center; min-height: 40px; padding: 0.25rem var(--near); border-radius: var(--capsule); text-wrap: balance; font-size: 0.9rem; font-weight: 600; text-align: center; }
-.segments input:checked + span { background: linear-gradient(var(--cap-top), var(--cap-bottom)); color: #fff; box-shadow: var(--shine), 0 2px 8px rgb(10 42 77 / 0.25); }
+.segments input:checked + span { background: var(--chip); color: #fff; box-shadow: var(--shine), 0 2px 8px rgb(10 42 77 / 0.25); }
 .segments input:focus-visible + span { outline: 3px solid var(--tint); outline-offset: 2px; }
-.segments label:last-child input:checked + span { background: linear-gradient(#ffe26a, var(--signal)); color: #0a1f3d; }
+.segments label:last-child input:checked + span { background: linear-gradient(#ffe26a, var(--signal)); color: var(--on-signal); }
 /* Il pallino è quello della fermata nelle corse */
 .side-note { display: flex; align-items: center; gap: var(--row); min-height: 60px; padding: var(--row) 0.25rem var(--row) var(--pad); }
 .side-note::before { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--tint); }
@@ -276,9 +290,9 @@ li.row .icon-button.active { color: var(--signal); }
 .split { display: flex; flex-wrap: wrap; padding-left: var(--pad); }
 .split .field { flex: 1 1 auto; margin-left: 0; border: 0; }
 .split input[type='date'] { width: 7.75rem; }
-.switch { appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: var(--muted); box-shadow: inset 0 1px 3px rgb(10 42 77 / 0.3); cursor: pointer; transition: background 200ms; }
+.switch { appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: var(--switch-off); box-shadow: inset 0 1px 3px rgb(10 42 77 / 0.3); cursor: pointer; transition: background 200ms; }
 .switch::before { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(10 42 77 / 0.35); transition: translate 200ms; }
-.switch:checked { background: #1f6fd6; }
+.switch:checked { background: var(--switch-on); }
 .switch:checked::before { translate: 20px 0; }
 
 .journey-fields { position: relative; }
@@ -293,7 +307,7 @@ li.row .icon-button.active { color: var(--signal); }
 .stop-picker input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .suggestions { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; max-height: 20rem; overflow: auto; margin: 0; padding: 0; list-style: none; border-radius: var(--radius); }
 /* Sotto ci sono altri campi: qui il vetro è più denso */
-.suggestions, .toast, dialog.alert, .leaflet-container .leaflet-popup-content-wrapper, .leaflet-tooltip.stop-name { background: color-mix(in srgb, var(--solid) 88%, transparent); }
+.suggestions, .toast, dialog.alert, .leaflet-container .leaflet-popup-content-wrapper, .leaflet-tooltip.stop-name { background: var(--dense); }
 .suggestions.none { padding: var(--pad); color: var(--muted); }
 .suggestions-title { padding: var(--row) var(--pad) var(--near); font-size: 0.8rem; color: var(--muted); }
 .suggestions li + li { border-top: 0.5px solid var(--separator); }
@@ -327,7 +341,7 @@ li.row .icon-button.active { color: var(--signal); }
 .countdown { font-size: 2.15rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .departs { margin-top: 0.3rem; font-size: 1.05rem; }
 .departs time { font-weight: 700; }
-.next-bus-main .route-badge { padding: 0.3rem 0.7rem; background: #fff !important; color: var(--cotral) !important; font-size: 1rem; box-shadow: none; }
+.next-bus-main .route-badge { padding: 0.3rem 0.7rem; background: #fff; color: var(--cotral); font-size: 1rem; box-shadow: none; }
 
 .route-line { --rail: 3.9rem; position: relative; margin: var(--pad) 0 0; padding: 0; list-style: none; }
 .route-line li { position: relative; display: grid; grid-template-columns: 2.9rem 1fr; gap: 2rem; padding-bottom: 0.95rem; color: #d9e9fb; }
