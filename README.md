@@ -58,7 +58,9 @@ Share your position and Bustard finds the next buses around you, weighing the wa
 
 **Swipe the cards** to see the following buses. Tap one to open the whole trip, or use its buttons to see the stop on the map (*Dov'è la fermata*) and its full timetable (*Tutti gli orari*).
 
-Prefer not to share your position? Save some favorite stops, and Home shows their departures instead.
+The title above the cards tells you where the bus is headed. The first card is the best bus near you. Right after it come the journeys you saved, showing where to get off, and your favorite stops, if they are in the area.
+
+Prefer not to share your position? Save some favorites, and Home shows their departures instead, journeys first.
 
 ### Mappa: where is the stop?
 

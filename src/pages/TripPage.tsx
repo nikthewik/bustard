@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { MdOutlineAltRoute } from 'react-icons/md'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Fragment } from 'react'
+import { IoBusOutline, IoChevronDown, IoChevronUp, IoPersonOutline, IoTimeOutline } from 'react-icons/io5'
+import { MdOutlineAltRoute, MdTag } from 'react-icons/md'
+import { Link, useParams } from 'react-router-dom'
 import { MapLink } from '../components/MapLink'
 import { MotorwayBadge } from '../components/MotorwayBadge'
 import { PageHead } from '../components/PageHead'
@@ -10,11 +12,31 @@ import { hasPosition } from '../data/geo'
 import { motorwayInfo, routeName, stopLabel } from '../data/names'
 import { tripStops } from '../data/queries'
 import { formatDuration, formatTime } from '../data/time'
+import { useUrlParams } from '../hooks/useUrlParams'
 import { stopUrl } from '../links'
+
+/** Quante fermate restano visibili subito prima della salita e subito dopo la discesa */
+const SHOWN_AROUND = 1
+
+/** Fermate raggruppate in una riga; param ricorda nell'indirizzo se sono aperte */
+interface SkippedStops {
+  param: 'prima' | 'dopo'
+  from: number
+  to: number
+}
+
+/** Il viaggio di chi legge si concentra tra salita e discesa: il resto si raggruppa, tranne i capolinea */
+function skippedStops(boarding: number, alighting: number, last: number): SkippedStops[] {
+  const groups: SkippedStops[] = []
+  if (boarding >= 0) groups.push({ param: 'prima', from: 1, to: boarding - SHOWN_AROUND - 1 })
+  if (alighting >= 0) groups.push({ param: 'dopo', from: alighting + SHOWN_AROUND + 1, to: last - 1 })
+  // Una sola non si nasconde: la riga occuperebbe lo stesso spazio
+  return groups.filter((g) => g.to > g.from)
+}
 
 export default function TripPage() {
   const { routeId = '', tripId = '' } = useParams()
-  const [params] = useSearchParams()
+  const [params, setParams] = useUrlParams()
   const boarding = params.get('da')
   const alighting = params.get('a')
   const nicknames = useNicknames()
@@ -39,6 +61,9 @@ export default function TripPage() {
   }
   const stopHint = (i: number) => (i === boardingIndex ? 'Sali qui' : i === alightIndex ? 'Scendi qui' : undefined)
   const motorway = motorwayInfo(trip)
+  const skipped = skippedStops(boardingIndex, alightIndex, stops.length - 1)
+  const isOpen = (group: SkippedStops) => params.get(group.param) === '1'
+  const travelTime = alightIndex < 0 ? undefined : stops[alightIndex].arrival - stops[boardingIndex].departure
 
   return (
     <section className="page">
@@ -50,15 +75,27 @@ export default function TripPage() {
       </PageHead>
 
       <dl className="card details">
+        {travelTime !== undefined && (
+          <div>
+            <dt>
+              <IoPersonOutline /> Durata viaggio
+            </dt>
+            <dd>{formatDuration(travelTime)}</dd>
+          </div>
+        )}
         <div>
-          <dt>Orario</dt>
+          <dt>
+            <IoBusOutline /> Durata corsa
+          </dt>
+          <dd>{formatDuration(last.arrival - first.departure)}</dd>
+        </div>
+        <div>
+          <dt>
+            <IoTimeOutline /> Orario corsa
+          </dt>
           <dd>
             {formatTime(first.departure)} – {formatTime(last.arrival)}
           </dd>
-        </div>
-        <div>
-          <dt>Durata</dt>
-          <dd>{formatDuration(last.arrival - first.departure)}</dd>
         </div>
         {motorway && (
           <div>
@@ -69,29 +106,48 @@ export default function TripPage() {
           </div>
         )}
         <div>
-          <dt>Corsa</dt>
-          <dd>n. {trip.id}</dd>
+          <dt>
+            <MdTag /> Numero corsa
+          </dt>
+          <dd>{trip.id}</dd>
         </div>
       </dl>
 
       <h3 className="list-title">{stops.length} fermate</h3>
       <ol className="card timeline">
-        {stops.map((s, i) => (
-          <li key={`${s.stop_id}-${i}`} className={stopClass(i)}>
-            <time className="time">{formatTime(i === 0 ? s.departure : s.arrival)}</time>
-            <Link to={stopUrl(s.stop_id)}>
-              {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
-              {stopHint(i) && <small>{stopHint(i)}</small>}
-            </Link>
-            {stopHint(i) && s.stop && hasPosition(s.stop) && (
-              <MapLink
-                stopId={s.stop_id}
-                label={`Mostra sulla mappa dove ${i === boardingIndex ? 'salire' : 'scendere'}`}
-                title={i === boardingIndex ? 'Dove salire' : 'Dove scendere'}
-              />
-            )}
-          </li>
-        ))}
+        {stops.map((s, i) => {
+          const group = skipped.find((g) => i >= g.from && i <= g.to)
+          const open = group && isOpen(group)
+          if (group && !open && i > group.from) return null
+          return (
+            <Fragment key={`${s.stop_id}-${i}`}>
+              {group && i === group.from && (
+                <li className={`${stopClass(i)} skipped`}>
+                  <button type="button" aria-expanded={open} onClick={() => setParams({ [group.param]: open ? undefined : '1' })}>
+                    {open ? 'Mostra meno' : `Altre ${group.to - group.from + 1} fermate`}
+                    {open ? <IoChevronUp /> : <IoChevronDown />}
+                  </button>
+                </li>
+              )}
+              {(!group || open) && (
+                <li className={stopClass(i)}>
+                  <time className="time">{formatTime(i === 0 ? s.departure : s.arrival)}</time>
+                  <Link to={stopUrl(s.stop_id)}>
+                    {s.stop ? stopLabel(s.stop, nicknames) : s.stop_id}
+                    {stopHint(i) && <small>{stopHint(i)}</small>}
+                  </Link>
+                  {stopHint(i) && s.stop && hasPosition(s.stop) && (
+                    <MapLink
+                      stopId={s.stop_id}
+                      label={`Mostra sulla mappa dove ${i === boardingIndex ? 'salire' : 'scendere'}`}
+                      title={i === boardingIndex ? 'Dove salire' : 'Dove scendere'}
+                    />
+                  )}
+                </li>
+              )}
+            </Fragment>
+          )
+        })}
       </ol>
     </section>
   )
