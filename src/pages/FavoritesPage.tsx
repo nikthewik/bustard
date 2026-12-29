@@ -35,7 +35,7 @@ export default function FavoritesPage() {
 
       {favorites.length + journeys.length === 0 && (
         <Notice icon={IoStarOutline} title="Salva le fermate che usi">
-          <p>Tocca la stella su una fermata o su una tratta. Alle fermate puoi dare un nome, come Casa o Lavoro.</p>
+          <p>Tocca la stella su una fermata o su una corsa trovata in Cerca. Alle fermate puoi dare un nome, come Casa o Lavoro.</p>
           <div className="actions">
             <Link to="/mappa" className="button">
               <IoMapOutline />
@@ -73,7 +73,7 @@ export default function FavoritesPage() {
       )}
 
       {journeys.length > 0 && (
-        <ListSection title="Tratte">
+        <ListSection title="Corse">
           {journeys.map((f) => {
             const [from, to] = journeyEnds(f.ref)
             return (

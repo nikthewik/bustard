@@ -131,8 +131,11 @@ svg { flex: none; }
 
 /* Struttura */
 .app { height: 100%; background: var(--bg); }
-/* App installata: anche l'area dell'indicatore Home fa parte della pagina */
-@media (display-mode: standalone) { html, body, #root { height: 100vh; } }
+/*
+ * Scorre solo .app-main, mai la pagina: intestazione e barra restano ferme, senza il rimbalzo di iOS.
+ * Niente 100vh: nell'app installata su iPhone conta anche la barra di stato e la pagina uscirebbe dallo schermo
+ */
+html, body, .app-main { overscroll-behavior: none; }
 .app-main { height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: var(--bottom); }
 
 .app-header {
@@ -186,6 +189,9 @@ svg { flex: none; }
 .page > form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--row); }
 .page-head h2 { font-size: 2rem; line-height: 1.12; font-weight: 700; letter-spacing: -0.022em; text-wrap: balance; overflow-wrap: anywhere; }
+/* Home: destinazione della card davanti. Due righe fisse, così la pila non si sposta sfogliando */
+.direction { display: block; font-size: clamp(1.6rem, 8vw, 2rem); }
+.direction small { display: block; font-size: 1rem; line-height: 1.3; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .page-head .route-badge { margin-top: 0.4rem; }
 .subtitle { color: var(--muted); margin-top: 0.25rem; }
 /* Il titolo sta più vicino al suo elenco che al blocco precedente */
@@ -256,7 +262,9 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 
 .details > div { display: flex; justify-content: space-between; gap: var(--pad); padding: var(--row) 0; margin: 0 var(--pad); }
 .details > div + div { border-top: 0.5px solid var(--separator); }
-.details dt { display: flex; align-items: center; gap: 0.35rem; }
+/* Etichette con icona: riepilogo di una corsa e campi */
+.details dt, .field-label { display: flex; align-items: center; gap: var(--near); }
+:is(.details dt, .field-label) svg { width: 1.25rem; height: 1.25rem; color: var(--tint); }
 .details dd { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 
 .next-bus .motorway-badge { margin-left: 0.25rem; }
@@ -361,8 +369,9 @@ li.row .icon-button.active { color: var(--signal); }
 .route-line .here { color: #fff; }
 .route-line .here time { font-weight: 700; }
 .route-line .here::after { left: calc(var(--rail) - 9px); top: 0.12rem; width: 18px; height: 18px; border: 0; background: var(--signal); }
+.route-line .here small { color: var(--signal); }
 .route-line strong { display: block; font-size: 1.1rem; line-height: 1.25; }
-.route-line small { color: var(--signal); font-size: 0.875rem; font-weight: 600; }
+.route-line small { display: block; color: #b5d6f8; font-size: 0.875rem; font-weight: 600; }
 
 .facts { display: grid; gap: var(--near); margin: 0; padding: var(--row) var(--pad); list-style: none; border-top: 0.5px solid rgb(255 255 255 / 0.35); }
 .facts li { display: flex; align-items: center; gap: var(--near); font-variant-numeric: tabular-nums; }
@@ -400,6 +409,10 @@ li.row .icon-button.active { color: var(--signal); }
 .timeline .before + .here::before { background: linear-gradient(var(--separator) var(--mid), var(--tint) var(--mid)); }
 .timeline .alight::before { background: linear-gradient(var(--tint) var(--mid), var(--separator) var(--mid)); }
 .timeline :is(.before, .after)::after { border-color: var(--muted); }
+/* Riga che mostra le fermate lontane da salita e discesa: nessun pallino, e tratto punteggiato finché sono nascoste */
+.timeline .skipped:has([aria-expanded='false'])::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 8px); }
+.timeline .skipped::after { content: none; }
+.timeline .skipped button { grid-column: 2 / -1; display: flex; align-items: center; gap: 0.35rem; min-height: var(--control); padding: 0; border: 0; background: none; color: var(--tint); font-weight: 600; text-align: left; white-space: nowrap; }
 
 /* Mappa */
 /* La mappa arriva in fondo, sotto la barra */

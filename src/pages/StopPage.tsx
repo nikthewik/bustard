@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { IoMapOutline, IoPencil } from 'react-icons/io5'
+import { IoCalendarOutline, IoMapOutline, IoPencil } from 'react-icons/io5'
+import { MdHistory } from 'react-icons/md'
 import { Link, useParams } from 'react-router-dom'
 import { DateField, Field } from '../components/Field'
 import { MapLink } from '../components/MapLink'
@@ -84,13 +85,14 @@ export default function StopPage() {
       <div className="card">
         <DateField
           value={date}
+          icon={IoCalendarOutline}
           onChange={(value) => {
             setDate(value)
             updateParams({ data: value === today ? undefined : value })
           }}
         />
         {isToday && (
-          <Field label="Mostra le corse già partite">
+          <Field label="Mostra le corse già partite" icon={MdHistory}>
             <input
               type="checkbox"
               className="switch"
