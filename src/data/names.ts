@@ -104,6 +104,13 @@ export function stationLabel(stop: Stop, nicknames?: Nicknames): string {
   return stop.metro ? (nicknames?.get(stop.id) ?? stop.name) : stopLabel(stop, nicknames)
 }
 
+/** Comune verso cui va il bus. Se ci si è già, la fermata di arrivo: a Roma "Laurentina (Metro B)" dice più di "Roma" */
+export function directionName(destination: Stop, boarding: Stop): string {
+  const { title, place } = parseStopName(destination)
+  const from = parseStopName(boarding)
+  return place && place !== (from.place ?? from.title) ? place : title
+}
+
 /** "Fermata f3583", per distinguere i lati della strada quando le corse partono da più di uno */
 export function sideLabel(stop: Stop, all: { stop: Stop }[]): string | undefined {
   if (all.every((d) => d.stop.id === all[0].stop.id)) return undefined

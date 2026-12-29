@@ -60,7 +60,9 @@ Share your position and Bustard finds the next departures around you, weighing t
 
 Use the switch at the top to see everything or only *Cotral*, *ATAC* or *Metro*.
 
-Prefer not to share your position? Save some favorite stops, and Home shows their departures instead.
+The title above the cards tells you where the bus is headed. The first card is the best bus near you. Right after it come the journeys you saved, showing where to get off, and your favorite stops, if they are in the area.
+
+Prefer not to share your position? Save some favorites, and Home shows their departures instead, journeys first.
 
 ### Mappa: where is the stop?
 

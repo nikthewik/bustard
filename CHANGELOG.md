@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/): the first number changes when something people rely on breaks or the app changes radically, the second for new features, the third for fixes. Timetable updates are not versions: they arrive every day on their own.
 
+## 1.1.0
+
+- **Home** tells you at a glance where each bus is headed: the title is the direction of the card in front.
+- With your position on, Home also shows your favorites when they are in the area: first the best bus near you, then your saved journeys and stops. Saved journeys count without a position too, and their cards show where to get off.
+- Home cards leave within an hour (saved journeys within three), and later departures of the same journey come last.
+- **Trips** show how long your own journey takes, and group the stops before you get on and after you get off. Tap to see them all.
+- Icons next to the trip details and the stop page options.
+- In the installed iPhone app, the header no longer scrolls away and the map controls stay above the tab bar.
+- Saved journeys are now called "Corse" in the app, like everywhere else.
+
 ## 1.0.1
 
 - Swiping the cards on Home works reliably on iPhone: the page no longer scrolls and cancels the swipe when your finger drifts up or down.

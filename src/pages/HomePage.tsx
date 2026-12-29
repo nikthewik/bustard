@@ -12,7 +12,7 @@ import { PageHead } from '../components/PageHead'
 import { TripRow } from '../components/TripRow'
 import { db } from '../data/db'
 import { useNicknames } from '../data/favorites'
-import { stopLabel } from '../data/names'
+import { directionName, stopLabel } from '../data/names'
 import { NETWORK_NAMES } from '../data/networks'
 import { favoriteTrips, nearbyTrips, type NextTrip } from '../data/nearby'
 import { formatClock, formatDistance } from '../data/time'
@@ -68,11 +68,25 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
     savedCard = key
     setCurrentCard(key)
   }
+  // Come in CardDeck: se la card scelta non c'è più, davanti torna la prima
+  const front = cards.find((t) => tripKey(t) === currentCard) ?? cards[0]
+  // La prima card viene dalla posizione anche quando parte da una fermata preferita
+  const fromFavorites = !position || (front?.favorite && (front !== cards[0] || !!front.alight))
   const help = LOCATION_HELP[status]
 
   return (
     <section className="page">
-      <PageHead title={position || !next ? 'Prossima partenza' : 'Dai tuoi preferiti'}>
+      <PageHead
+        title={
+          front?.destination ? (
+            <span className="direction">
+              <small>{fromFavorites ? 'Dai tuoi preferiti' : 'Dalla tua posizione'}, direzione:</small> {directionName(front.destination, front.stop)}
+            </span>
+          ) : (
+            'Prossima partenza'
+          )
+        }
+      >
         {position && <IconButton icon={IoLocate} label="Aggiorna la posizione" onClick={locate} />}
       </PageHead>
 
@@ -108,7 +122,7 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
         <Notice icon={IoLocationSharp} title={help.title}>
           <p>
             {help.text}
-            {status !== 'ask' && !next && ' Oppure salva una fermata tra i preferiti: le sue partenze compariranno qui.'}
+            {status !== 'ask' && !next && ' Oppure salva una fermata o una corsa tra i preferiti: le prossime partenze compariranno qui.'}
           </p>
           {help.button && (
             <button type="button" className="button" onClick={locate}>
@@ -126,6 +140,7 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
               trip={t.trip}
               route={t.route}
               stopId={t.stop.id}
+              alightId={t.alight?.id}
               time={formatClock(t.departure)}
               title={t.destination ? stopLabel(t.destination, nicknames) : 'Destinazione sconosciuta'}
               detail={`Da ${stopLabel(t.stop, nicknames)}${t.distance === undefined ? '' : `, a ${formatDistance(t.distance)}`}`}

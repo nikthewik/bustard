@@ -23,16 +23,16 @@ function walkAdvice(next: NextTrip, now: number): string | undefined {
   return `${formatDistance(next.distance)} a piedi, ${advice}`
 }
 
-const WHERE: Record<NextTrip['relation'], string> = {
-  first: '',
-  same: '',
-  opposite: ', alla fermata opposta',
-  other: ", a un'altra fermata vicina",
+function whereToBoard({ relation, distance }: NextTrip): string {
+  if (relation === 'opposite') return ', alla fermata opposta'
+  // Un preferito può essere lontano, o non sappiamo quanto
+  if (relation === 'other') return distance !== undefined && distance <= MAX_WALK ? ", a un'altra fermata vicina" : ", a un'altra fermata"
+  return ''
 }
 
 /** Il cartello blu della Home: quando parte il bus, da dove e quando incamminarsi */
 export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: number; nicknames: Nicknames }) {
-  const { trip, route, stop, origin, destination } = next
+  const { trip, route, stop, origin, destination, alight } = next
   const minutes = minutesUntil(next.departure, now)
   const motorway = motorwayInfo(trip)
   const advice = walkAdvice(next, now)
@@ -40,17 +40,20 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
   const hasNumber = !!route && routeNetwork(route) === 'cotral'
   const tomorrow = new Date(next.departure).getDate() !== new Date(now).getDate()
   const startsHere = origin?.id === stop.id && next.originTime === next.departure
-  const end = (at: Stop, time: number) => (
+  const end = (at: Stop, time: number, note?: string) => (
     <li>
       <time>{formatClock(time)}</time>
-      <span>{stopLabel(at, nicknames)}</span>
+      <span>
+        {stopLabel(at, nicknames)}
+        {note && <small>{note}</small>}
+      </span>
     </li>
   )
 
   return (
     <article className="next-bus">
       <Link
-        to={tripUrl(route?.id ?? '', trip.id, stop.id)}
+        to={tripUrl(route?.id ?? '', trip.id, stop.id, alight?.id)}
         className="next-bus-main"
         aria-label={`Apri la corsa delle ${formatClock(next.departure)}`}
       >
@@ -70,10 +73,12 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
             <time>{formatClock(next.departure)}</time>
             <span>
               <strong>{stopLabel(stop, nicknames)}</strong>
-              <small>Sali qui{WHERE[next.relation]}{startsHere && ', capolinea di partenza'}</small>
+              <small>Sali qui{whereToBoard(next)}{startsHere && ', capolinea di partenza'}</small>
             </span>
           </li>
-          {destination && end(destination, next.destinationTime)}
+          {alight
+            ? end(alight, next.alightTime!, 'Scendi qui')
+            : destination && end(destination, next.destinationTime)}
         </ol>
       </Link>
 
