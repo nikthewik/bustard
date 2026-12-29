@@ -168,6 +168,22 @@ Work happens on `develop` and reaches `main` through a pull request, which runs 
 
 A push to `main` deploys the app to GitHub Pages, unless it only changes the pipeline or Markdown files. Timetable updates come from the `data` branch and don't need a new deploy.
 
+### Releases
+
+Versions are tags on `main`, like `v1.0.0`, and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one:
+
+1. On `develop`, run `npm version 1.1.0 --no-git-tag-version`, add a `## 1.1.0` section to `CHANGELOG.md` and commit.
+2. Merge `develop` into `main`.
+3. Tag the merge commit:
+
+```bash
+git fetch origin
+git tag -a v1.1.0 origin/main -m "Bustard 1.1.0"
+git push origin v1.1.0
+```
+
+The tag starts `.github/workflows/release.yml`, which checks it and publishes a GitHub release with the notes from the changelog.
+
 ## Data and license
 
 - Timetables: Cotral S.p.A. The feed has no explicit license.
