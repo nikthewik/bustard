@@ -353,14 +353,16 @@ li.row .icon-button.active { color: var(--signal); }
 .suggestions button:hover { background: var(--fill); }
 
 /* Pila di corse: le card dietro sporgono in basso, quella sfogliata esce a sinistra */
-.deck { --dx: 0px; --peek: 13px; display: grid; padding-bottom: calc(var(--peek) * var(--behind)); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: padding 300ms; }
+.deck { --dx: 0px; --back: 0; --peek: 13px; display: grid; padding-bottom: calc(var(--peek) * var(--behind)); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: padding 300ms; }
 .deck-card { grid-area: 1 / 1; display: flex; min-width: 0; transform-origin: bottom center; transform: translateY(calc(var(--peek) * var(--depth))) scale(calc(1 - 0.05 * var(--depth))); transition: transform 380ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 250ms; }
 .deck-card[style*='--depth: 3'], .deck-card[style*='--depth:3'] { opacity: 0; }
 .deck-card.front { transform: translateX(var(--dx)); cursor: grab; }
 /* Una card già vista rientra solo trascinando verso destra */
 .deck-card.gone { transform: translateX(calc(-100% - 2rem)); }
 .deck-card.previous { transform: translateX(calc(-100% - 2rem + max(0px, var(--dx)))); }
-.dragging .deck-card { transition: none; }
+/* Intanto quella davanti arretra e schiarisce, come le card dietro */
+.deck-card.previous + .front { transform: translate(min(0px, var(--dx)), calc(var(--peek) * var(--back))) scale(calc(1 - 0.05 * var(--back))); }
+.dragging .deck-card, .dragging .next-bus::after { transition: none; }
 .dragging .front { cursor: grabbing; }
 .deck-nav { display: flex; align-items: center; justify-content: center; gap: var(--near); margin-top: 0.25rem; }
 .deck-nav .icon-button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
@@ -373,6 +375,7 @@ li.row .icon-button.active { color: var(--signal); }
 /* Riflesso in alto e, sulle card dietro, velo che le schiarisce */
 .next-bus::before { content: ''; position: absolute; inset: 1px 1px auto; height: 5rem; z-index: -1; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; background: linear-gradient(rgb(255 255 255 / 0.1), transparent); }
 .next-bus::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #9cc9f7; opacity: calc(var(--depth, 0) * 0.28); transition: opacity 300ms; }
+.previous + .front .next-bus::after { opacity: calc(var(--back) * 0.28); }
 .next-bus a:focus-visible { outline-color: var(--signal); outline-offset: -4px; border-radius: var(--radius); }
 .next-bus-main { flex: 1; display: block; padding: var(--pad) var(--pad) var(--near); color: inherit; text-decoration: none; }
 .next-bus-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--row); }

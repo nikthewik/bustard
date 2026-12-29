@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5'
 import { IconButton } from './IconButton'
 
@@ -31,7 +31,28 @@ export function CardDeck<T>({ items, itemKey, current, onChange, children }: Pro
     onChange(next === 0 ? undefined : itemKey(items[next]))
   }
 
-  const setOffset = (dx: number) => deck.current?.style.setProperty('--dx', `${dx}px`)
+  // Su iOS basta che il dito scenda un po' perché la pagina scorra e annulli lo swipe, anche con
+  // touch-action: pan-y. Va fermata dal primo movimento, e React ascolta touchmove solo in modo passivo.
+  useEffect(() => {
+    const element = deck.current
+    if (!element) return
+    const keepSwipe = (e: TouchEvent) => {
+      const d = drag.current
+      if (!d || !e.cancelable) return
+      const { clientX, clientY } = e.touches[0]
+      if (d.active || Math.abs(clientX - d.x) > Math.abs(clientY - d.y)) e.preventDefault()
+    }
+    element.addEventListener('touchmove', keepSwipe, { passive: false })
+    return () => element.removeEventListener('touchmove', keepSwipe)
+  }, [])
+
+  const setOffset = (dx: number) => {
+    const element = deck.current
+    if (!element) return
+    element.style.setProperty('--dx', `${dx}px`)
+    // Quanto è rientrata la card precedente, da 0 a 1: intanto quella davanti arretra nella pila
+    element.style.setProperty('--back', `${Math.min(1, Math.max(0, dx / element.clientWidth))}`)
+  }
 
   const onPointerDown = (e: PointerEvent) => {
     justDragged.current = false

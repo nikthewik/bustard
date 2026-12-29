@@ -35,6 +35,8 @@ Build-time env vars: `VITE_GTFS_BASE_URL` selects the data source (e.g. `https:/
 
 Pull requests to `main` run `.github/workflows/checks.yml` (lint, type-check, build, pipeline tests). Keep its job names, `App checks` and `Pipeline checks`, and don't add path filters: they are meant to be required checks. Merge `develop` with a merge commit, not squash or rebase, so the two branches don't diverge.
 
+Versions are annotated tags on `main` (`v1.2.3`), created only when the user asks; the steps are under "Releases" in the README. The tag must match `version` in `package.json` and have a section in `CHANGELOG.md`, or `.github/workflows/release.yml` fails. Published tags are never moved or deleted: fix mistakes with a new version. The version in `pipeline/Cargo.toml` is separate and not tagged.
+
 ## Data flow
 
 1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `rome::adapt` (only with `--network rome`) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
