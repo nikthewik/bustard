@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a version tag (v1.2.3) publishes a GitHub release with the notes from CHANGELOG.md.
+# It does not deploy the app: that happens on every push to main (pages.yml).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$GITHUB_REF_NAME is not in the form v1.2.3"
+          version=$(jq -r .version package.json)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || fail "package.json has version $version, the tag is $GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/main || fail "The tagged commit is not on main"
+
+      - name: Read the notes from the changelog
+        run: |
+          awk -v heading="## ${GITHUB_REF_NAME#v}" '
+            index($0, "## ") == 1 { found = ($0 == heading || index($0, heading " ") == 1); next }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || {
+            echo "::error::CHANGELOG.md has no notes for ${GITHUB_REF_NAME#v}"
+            exit 1
+          }
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Bustard ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

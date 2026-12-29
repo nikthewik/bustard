@@ -37,15 +37,18 @@ pub fn add_days(ymd: u32, n: i64) -> u32 {
     from_days(to_days(ymd) + n)
 }
 
+fn unix_seconds() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 /// Today's date in UTC as YYYYMMDD.
 pub fn today() -> u32 {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    from_days((secs / 86_400) as i64)
+    from_days((unix_seconds() / 86_400) as i64)
 }
 
 /// Current UTC time as an RFC 3339 string.
 pub fn now_rfc3339() -> String {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = unix_seconds();
     let (y, m, d) = civil_from_days((secs / 86_400) as i64);
     let s = secs % 86_400;
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600, (s / 60) % 60, s % 60)

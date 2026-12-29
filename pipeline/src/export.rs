@@ -170,10 +170,7 @@ pub fn prepare_out_dir(out: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, out: &Path) -> Result<Value> {
-    let mut w = Writer { root: out.to_path_buf(), files: BTreeMap::new() };
-
-    // agencies.json
+fn put_agencies(w: &mut Writer, feed: &Feed) -> Result<()> {
     let agencies: Vec<_> = feed
         .agencies
         .iter()
@@ -182,9 +179,10 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
     w.put(
         "agencies.json",
         &Columns { fields: &["id", "name", "url", "timezone", "lang", "phone"], rows: agencies },
-    )?;
+    )
+}
 
-    // stops.json
+fn put_stops(w: &mut Writer, feed: &Feed) -> Result<()> {
     let stops: Vec<_> = feed
         .stops
         .iter()
@@ -203,18 +201,22 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
     w.put(
         "stops.json",
         &Columns { fields: &["id", "code", "name", "lat", "lon", "location_type", "parent"], rows: stops },
-    )?;
+    )
+}
 
-    // services.json: calendar.txt and calendar_dates.txt merged per service.
-    #[derive(Default)]
-    struct Svc {
-        days: u8,
-        start: Option<u32>,
-        end: Option<u32>,
-        added: Vec<u32>,
-        removed: Vec<u32>,
-    }
-    let mut services: BTreeMap<&str, Svc> = BTreeMap::new();
+/// The days a service runs: calendar.txt and calendar_dates.txt merged.
+#[derive(Default)]
+struct ServiceDays {
+    days: u8,
+    start: Option<u32>,
+    end: Option<u32>,
+    added: Vec<u32>,
+    removed: Vec<u32>,
+}
+
+/// Writes services.json and returns the number of services.
+fn put_services(w: &mut Writer, feed: &Feed) -> Result<usize> {
+    let mut services: BTreeMap<&str, ServiceDays> = BTreeMap::new();
     for c in &feed.calendars {
         let s = services.entry(&c.service_id).or_default();
         s.days = c.days;
@@ -233,12 +235,21 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             (id, s.days, s.start, s.end, s.added, s.removed)
         })
         .collect();
-    let service_count = services.len();
+    let count = services.len();
     w.put(
         "services.json",
         &Columns { fields: &["id", "days", "start", "end", "added", "removed"], rows: services },
     )?;
+    Ok(count)
+}
 
+struct RouteCounts {
+    patterns: usize,
+    shape_files: usize,
+}
+
+/// Writes routes.json, stop_routes.json and one file per route with its trips and shapes.
+fn put_routes(w: &mut Writer, feed: &Feed, opts: &Options) -> Result<RouteCounts> {
     // Group trips by route.
     let mut by_route: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, t) in feed.trips.iter().enumerate() {
@@ -251,8 +262,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
 
     let mut route_rows = Vec::with_capacity(routes.len());
     let mut stop_routes: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    let mut pattern_count = 0usize;
-    let mut shape_files = 0usize;
+    let mut counts = RouteCounts { patterns: 0, shape_files: 0 };
     let motorways = Motorways::load()?;
 
     for (route, file) in routes.iter().zip(&names) {
@@ -300,7 +310,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
                 used_motorways,
             ));
         }
-        pattern_count += patterns.len();
+        counts.patterns += patterns.len();
 
         let trip_count = rows.len();
         w.put(
@@ -320,7 +330,7 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             let shapes: BTreeMap<&str, String> =
                 used_shapes.iter().map(|&id| (id, encode_polyline(&feed.shapes[id]))).collect();
             w.put(format!("shapes/{file}.json"), &shapes)?;
-            shape_files += 1;
+            counts.shape_files += 1;
         }
 
         route_rows.push((
@@ -345,6 +355,15 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
         },
     )?;
     w.put("stop_routes.json", &stop_routes)?;
+    Ok(counts)
+}
+
+pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, out: &Path) -> Result<Value> {
+    let mut w = Writer { root: out.to_path_buf(), files: BTreeMap::new() };
+    put_agencies(&mut w, feed)?;
+    put_stops(&mut w, feed)?;
+    let services = put_services(&mut w, feed)?;
+    let routes = put_routes(&mut w, feed, opts)?;
 
     let fi = &feed.feed_info;
     let data_version = w.data_version();
@@ -374,9 +393,9 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             "routes": feed.routes.len(),
             "trips": feed.trips.len(),
             "stop_times": feed.stop_times.iter().map(Vec::len).sum::<usize>(),
-            "patterns": pattern_count,
-            "services": service_count,
-            "shape_files": shape_files,
+            "patterns": routes.patterns,
+            "services": services,
+            "shape_files": routes.shape_files,
         },
     });
     w.files.insert(BUNDLE_FILE.to_owned(), bundle);

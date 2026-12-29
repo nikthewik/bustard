@@ -14,6 +14,7 @@ npm run build        # tsc -b && vite build
 npm run lint         # oxlint
 npm run preview      # serves dist/ on :4173; use this to test PWA install/offline
 npm run sample-data  # regenerate public/sample-data/ (invented data)
+npm run generate-pwa-assets  # rebuild the PNG/ICO icons from the three SVGs in public/
 ```
 
 Pipeline (from `pipeline/`):
@@ -27,13 +28,21 @@ cargo run --release -- --input feed.zip --out dist   # without --input it downlo
 
 Build-time env vars: `VITE_GTFS_BASE_URL` selects the data source (e.g. `https://raw.githubusercontent.com/nikthewik/bustard/data/`); unset means the sample data. A git-ignored `.env.local` may set it, so check there before assuming which data the dev server shows. `BASE_PATH=/bustard/` is for GitHub Pages.
 
+## Branches
+
+`develop` is the working branch: make and test changes there. Merge into `main` only when the user confirms, because a push to `main` deploys the app to GitHub Pages (`.github/workflows/pages.yml`), unless it only touches `pipeline/**`, the data workflow or Markdown files.
+
+Pull requests to `main` run `.github/workflows/checks.yml` (lint, type-check, build, pipeline tests). Keep its job names, `App checks` and `Pipeline checks`, and don't add path filters: they are meant to be required checks. Merge `develop` with a merge commit, not squash or rebase, so the two branches don't diverge.
+
+Versions are annotated tags on `main` (`v1.2.3`), created only when the user asks; the steps are under "Releases" in the README. The tag must match `version` in `package.json` and have a section in `CHANGELOG.md`, or `.github/workflows/release.yml` fails. Published tags are never moved or deleted: fix mistakes with a new version. The version in `pipeline/Cargo.toml` is separate and not tagged.
+
 ## Data flow
 
 1. `pipeline/src/main.rs`: download → `gtfs::load` → `validate::validate` (cleans the feed in place) → `export::write`. Bad rows are dropped with a warning up to `--max-error-ratio`; past that, the run exits with code 2 and writes nothing. In `Feed`, `trips` and `stop_times` are parallel vectors, and stop times refer to stops by index, so filter or reorder them together.
 2. `.github/workflows/gtfs-data.yml` runs daily and publishes to `data` only if `data_version` changed. That branch is a single force-pushed commit; never edit it by hand. **A push to `main` that touches `pipeline/**` or the workflow also publishes**, so format changes reach clients immediately.
 3. `src/data/importer.ts` compares `meta.json`'s `data_version` with the stored one and, if different, downloads `bundle.ndjson.gz` (line 1: common tables; then one line per route). If `meta.json` has no `bundle` (the sample data), it falls back to fetching the separate files.
-4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Favorites are not in `datasetTables()` and survive updates.
-5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/queries.ts`; they never fetch timetables themselves.
+4. New timetables are staged in `route_data_next` and swapped into the live tables in one transaction, so an interrupted sync leaves the old data intact. Favorites and recent searches are not in `datasetTables()` and survive updates.
+5. Pages read only from IndexedDB, through `useLiveQuery` and the functions in `src/data/`; they never fetch timetables themselves. `timetable.ts` has the shared building blocks (active services, routes of a stop, boarding positions, arrivals), used by `queries.ts` (departures, journeys, trips), `stopSearch.ts` (stop picker) and `nearby.ts` (Home).
 
 The single bundle is deliberate: fetching route files one by one meant thousands of requests per sync, which is slow and risks raw.githubusercontent.com rate limits.
 
@@ -52,15 +61,36 @@ The format is specified in `pipeline/README.md` and implemented in several place
 - A trip's `pattern` indexes into its route's `patterns` (stop id sequences), and `departures[i]` belongs to stop `i` of that pattern. Arrival is `departures[i] - dwell[i]`; `dwell` is `null` when it is always zero.
 - Route ids are not safe file names: use the route's `file` field for `routes/<file>.json`.
 - Cotral omits the headsign; `queries.ts` falls back to the name of the trip's last stop.
-- Raw stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel`/`parseStopName`/`routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
+- Raw stop names look like `ARTENA | Campo Sportivo # 1021`, and route names end in `# <code>`. Never show them directly: use `stopLabel` (one line), `stopHeading` (title and detail) or `routeName` in `src/data/names.ts`. Pass the user's nicknames (`useNicknames()`, stored as `nickname` on stop favorites) to `stopLabel` so that custom names appear.
+- Cotral lists each side of a road as its own stop, with the same name and a different code. `src/data/groups.ts` treats same-named stops within 150 m as one: search, departures and journeys work on the whole group (`stopGroup`), while results carry the exact `stop` to board at. Favorites and nicknames belong to the single saved stop, never to the opposite one, and the map keeps stops separate.
 - The feed does not say whether a trip uses the motorway. `pipeline/src/motorway.rs` works it out by matching shapes with OpenStreetMap geometry (`pipeline/data/motorways.json`) and exports a `motorways` list per trip: `[]` means none, `null` or missing means unknown, and the UI then shows nothing.
+- `src/data/favoritesBackup.ts` exports and imports favorites as JSON (`app`, `type`, `version`, `favorites`). Imports merge: they never remove favorites, and the file's nickname wins. Files already exported must stay readable, so bump its `VERSION` only for breaking changes and keep reading the older ones. On touch devices export goes through the share sheet, because downloads in an installed iOS app open a preview with no way back.
 - `src/data/nearby.ts` picks the Home trips by waiting time plus walking time. It works with absolute timestamps and also checks yesterday's service, for trips after midnight.
 - Cotral publishes no explicit license: keep the "Dati: Cotral S.p.A." credit (Home footer) and don't present the data as official.
 
 ## Code conventions
 
-- UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments, docs) is in English.
-- The app uses `HashRouter`. Ids in links go through `encodeURIComponent`.
-- Icons come from `react-icons` (`io5` first, outline by default and filled when active). Colors are CSS variables at the top of `src/index.css`, with a dark variant for each.
-- `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; don't import Leaflet elsewhere.
+- `src/pages/` composes the pages; `src/components/` has the shared pieces (`PageHead`, `ListSection`, `TwoLines`, `TripRow`, `Notice`, `IconButton`, `DateField`…) and `src/hooks/` the hooks that don't read the database. Reuse them before writing new markup.
+- Build links with `src/links.ts` and journey ids (`from>to`) with `src/data/journeyId.ts`.
+- Icons get `aria-hidden` from the `IconContext` in `App.tsx`. An icon that carries meaning on its own needs `role="img"`, `aria-hidden={false}` and a label, like the star in `StopPicker`.
+- Stops may lack coordinates: narrow them with `hasPosition` (`src/data/geo.ts`) instead of using `!`.
+- UI text, route paths (`/cerca`, `/fermata/:stopId`) and comments in the app are in Italian; the pipeline (code, comments), all Markdown docs, workflows and commit messages are in English.
+- The app uses `HashRouter`.
+- Going back must restore the page as the user left it. Keep page state (search fields, date, side of the road) in the URL with `useUrlParams`, updating all the parameters in one call (two calls in a row both start from the old URL, so the first is lost); `src/hooks/useScrollMemory.ts` restores the scroll position per URL, and `MapPage` keeps its view and open stop in the module-level `saved` object (`src/components/map/view.ts`).
+- Motorway trips are marked with `MotorwayBadge` (green, with the road name, e.g. "A24", or "AUTOSTRADA" if unknown).
+- `MapPage` is lazy-loaded to keep Leaflet out of the main bundle; import Leaflet only there and in `src/components/map/`.
 - The service worker precaches only the app shell (plus a limited OSM tile cache). Timetables belong in IndexedDB, not in Workbox caches.
+
+## Design
+
+All styles are in `src/index.css`, with the tokens at the top.
+
+- Colors come from the app icon and have a dark variant. The icon has three hand-edited sources in `public/`: `favicon.svg` (rounded), `icon.svg` (iOS, full square) and `maskable-icon.svg` (Android). Change them together, then run `generate-pwa-assets`.
+- iOS paints the notch and bottom areas with a single color. So `--bar` must match `theme-color` in `index.html` (light and dark) and, for the light value, the manifest colors in `vite.config.ts`, and the page gradient (`--bg`) must start and end with it. In the installed app iOS reads that color only at launch: if the theme changes while the app is open, the notch area stays the old color until it is reopened. Updating the meta tag from JavaScript doesn't help.
+- The look follows Liquid Glass, with one material in three forms: blurred (`--glass`) only for what floats over content (tab bar, back button, map controls, popups, dialogs); translucent (`--surface`, no `backdrop-filter`, to keep scrolling smooth) for cards, lists and page controls; tinted (with `--shine`) for primary buttons, badges and the next-bus card. Controls inside a surface use `--fill`, not another glass layer.
+- White text on color uses `--chip` (route badges, selected segment) or `--road` (motorway), which are lighter in the dark theme so that they stand out from the blue surfaces. Route badges ignore the feed's route color on purpose: Cotral uses the same one for every route. Windows and popups over other content use `--dense`.
+- Yellow (`--signal`) marks where to board and the favorites. Small yellow text is unreadable on light surfaces: use `--star` for text there.
+- Spacing comes from tokens (`--gap` between blocks, `--pad` inside surfaces, `--row`, `--near`), radii from `--radius` and `--capsule`. `.page` spaces its children with `gap`: don't add margins to them. The header, status line and pages share the same 640px column, left-aligned.
+- Button labels never wrap, and `names.ts` keeps short parentheses like "(Metro B)" on one line. Check layouts down to 320px wide.
+- Leaflet's stylesheet loads after ours and wins at equal specificity: prefix map overrides with `.map.leaflet-container`.
+- Icons come from `react-icons` (`io5` first, outline by default and filled when active).

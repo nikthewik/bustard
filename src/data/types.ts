@@ -110,16 +110,24 @@ export interface StopRoutes {
 
 export type MetaRow = MetaFile & { key: 'dataset' }
 
-export type FavoriteKind = 'stop' | 'route' | 'journey'
+export type FavoriteKind = 'stop' | 'journey'
 
 export interface Favorite {
-  /** es. "stop:F123", "route:R1", "journey:F1>F2" */
+  /** es. "stop:F123" o "journey:F1>F2" */
   id: string
   kind: FavoriteKind
   label: string
   /** nome scelto dall'utente, solo per le fermate */
   nickname?: string
-  /** stop id, route id oppure "da>a" */
+  /** id della fermata oppure "da>a" */
   ref: string
   created_at: number
+}
+
+export interface RecentSearch {
+  /** "da>a" */
+  id: string
+  from: string
+  to: string
+  used_at: number
 }

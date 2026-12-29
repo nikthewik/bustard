@@ -14,13 +14,13 @@ export function UpdatePrompt() {
     <div className="toast" role="alert">
       <span>{needRefresh ? 'Nuova versione disponibile.' : "L'app ora funziona anche offline."}</span>
       {needRefresh && (
-        <button type="button" onClick={() => void updateServiceWorker(true)}>
+        <button type="button" className="button" onClick={() => void updateServiceWorker(true)}>
           Aggiorna
         </button>
       )}
       <button
         type="button"
-        className="link"
+        className="button soft"
         onClick={() => {
           setNeedRefresh(false)
           setOfflineReady(false)

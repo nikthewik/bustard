@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { favoriteId, renameStop, useFavorite } from '../data/favorites'
-import { db } from '../data/db'
+import { MAX_NICKNAME, removeFavorite, renameStop, useFavorite } from '../data/favorites'
 import { stopLabel } from '../data/names'
 import type { Stop } from '../data/types'
 
@@ -33,7 +32,7 @@ export function RenameDialog({ stop, onClose }: { stop: Stop; onClose: () => voi
           autoFocus
           autoComplete="off"
           enterKeyHint="done"
-          maxLength={30}
+          maxLength={MAX_NICKNAME}
           placeholder="Casa, Lavoro, Università…"
           aria-label="Nome della fermata"
           aria-describedby={`${id}-help`}
@@ -41,19 +40,19 @@ export function RenameDialog({ stop, onClose }: { stop: Stop; onClose: () => voi
           onChange={(e) => setTyped(e.target.value)}
         />
         <div className="alert-actions">
-          <button type="button" onClick={() => ref.current?.close()}>
+          <button type="button" className="button soft" onClick={() => ref.current?.close()}>
             Annulla
           </button>
-          <button type="submit" className="strong">
+          <button type="submit" className="button">
             Salva
           </button>
         </div>
         {favorite && (
           <button
             type="button"
-            className="destructive"
+            className="button soft destructive"
             onClick={() => {
-              void db.favorites.delete(favoriteId('stop', stop.id))
+              void removeFavorite('stop', stop.id)
               ref.current?.close()
             }}
           >

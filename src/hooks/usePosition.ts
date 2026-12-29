@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Position } from './nearby'
+import type { Position } from '../data/geo'
 
 export type PositionStatus = 'checking' | 'ask' | 'locating' | 'ready' | 'denied' | 'failed'
 

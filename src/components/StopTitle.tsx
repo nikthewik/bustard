@@ -1,15 +1,9 @@
-import { parseStopName, stopLabel } from '../data/names'
+import { stopHeading } from '../data/names'
 import type { Stop } from '../data/types'
+import { TwoLines } from './TwoLines'
 
-/** Nome della fermata su due righe: quello scelto dall'utente o quello ufficiale, poi il dettaglio */
-export function StopTitle({ stop, nickname, showCode }: { stop: Stop; nickname?: string; showCode?: boolean }) {
-  const { title, place, code } = parseStopName(stop)
-  const detail = nickname ? stopLabel(stop) : place
-  const codeText = showCode && code ? `codice ${code}` : undefined
-  return (
-    <span className="two-lines">
-      <span className="primary">{nickname ?? title}</span>
-      {(detail || codeText) && <span className="secondary">{[detail, codeText].filter(Boolean).join(', ')}</span>}
-    </span>
-  )
+/** Nome della fermata su due righe, con quello scelto dall'utente se c'è */
+export function StopTitle({ stop, nickname }: { stop: Stop; nickname?: string }) {
+  const { title, detail } = stopHeading(stop, nickname)
+  return <TwoLines primary={title} secondary={detail} />
 }

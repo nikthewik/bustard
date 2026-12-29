@@ -12,7 +12,7 @@ function titleCase(text: string): string {
   })
 }
 
-export interface StopName {
+interface StopName {
   /** la parte che distingue la fermata, es. "Campo Sportivo" */
   title: string
   /** il comune, quando è separato dal resto */
@@ -20,16 +20,26 @@ export interface StopName {
   code?: string
 }
 
+/** "(Metro B)" non si spezza su due righe */
+const keepTogether = (text: string) => text.replace(/\([^)]{1,14}\)/g, (part) => part.replaceAll(' ', '\u00a0'))
+
 /** I nomi Cotral sono come "ARTENA | Campo Sportivo # 1021" */
-export function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
+function parseStopName(stop: Pick<Stop, 'name' | 'code'>): StopName {
   const match = /^(.*?)\s*#\s*(\S+)\s*$/.exec(stop.name)
   const [place, ...rest] = (match?.[1] ?? stop.name).split('|').map((s) => s.trim())
   const detail = rest.join(' ')
   return {
-    title: detail ? detail[0].toUpperCase() + detail.slice(1) : titleCase(place),
+    title: keepTogether(detail ? detail[0].toUpperCase() + detail.slice(1) : titleCase(place)),
     place: detail ? titleCase(place) : undefined,
     code: stop.code ?? match?.[2],
   }
+}
+
+/** Nome su due righe: quello scelto dall'utente o quello ufficiale, poi comune e codice */
+export function stopHeading(stop: Stop, nickname?: string): { title: string; detail: string } {
+  const { title, place, code } = parseStopName(stop)
+  const detail = [nickname ? stopLabel(stop) : place, code && `codice\u00a0${code}`]
+  return { title: nickname ?? title, detail: detail.filter(Boolean).join(', ') }
 }
 
 export type Nicknames = ReadonlyMap<string, string>
@@ -42,12 +52,20 @@ export function stopLabel(stop: Stop, nicknames?: Nicknames): string {
   return place ? `${place}, ${title}` : title
 }
 
+/** "Fermata f3583", per distinguere i lati della strada quando le corse partono da più di uno */
+export function sideLabel(stop: Stop, all: { stop: Stop }[]): string | undefined {
+  if (all.every((d) => d.stop.id === all[0].stop.id)) return undefined
+  return `Fermata ${parseStopName(stop).code ?? stop.id}`
+}
+
 export function routeName(route?: Route): string | undefined {
   return route?.long_name?.replace(/\s*#.*$/, '')
 }
 
-export interface MotorwayInfo {
+interface MotorwayInfo {
   uses: boolean
+  /** testo del cartello: "A24", "A1 A24" o "AUTOSTRADA" se il nome non è noto */
+  sign: string
   label: string
 }
 
@@ -56,6 +74,9 @@ export function motorwayInfo(trip: Trip): MotorwayInfo | undefined {
   if (!trip.motorways) return undefined
   const names = [...new Set(trip.motorways.map((m) => (m === 'A1dir' ? 'A1' : m)))]
   const roads = names.filter((m) => m !== 'A90')
-  if (roads.length) return { uses: true, label: `Fa l'autostrada ${roads.join(' e ')}` }
-  return { uses: false, label: names.length ? 'Niente autostrada, solo GRA' : "Non fa l'autostrada" }
+  if (roads.length) {
+    const known = roads.filter((m) => /^A\d+$/.test(m))
+    return { uses: true, sign: known.join(' ') || 'AUTOSTRADA', label: `Fa l'autostrada ${known.join(' e ')}`.trim() }
+  }
+  return { uses: false, sign: '', label: names.length ? 'Niente autostrada, solo GRA' : "Non fa l'autostrada" }
 }

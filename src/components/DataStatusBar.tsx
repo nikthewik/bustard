@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { USING_SAMPLE_DATA } from '../data/importer'
 import { formatGtfsDate } from '../data/time'
-import type { SyncState } from '../data/useDataSync'
+import type { SyncState } from '../hooks/useDataSync'
 
 export function DataStatusBar({ sync }: { sync: SyncState }) {
   const meta = useLiveQuery(() => db.meta.get('dataset'))

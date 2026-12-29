@@ -10,7 +10,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Bustard – Orari bus Cotral',
         short_name: 'Bustard',
@@ -20,8 +20,8 @@ export default defineConfig({
         scope: '.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        theme_color: '#e9f2fc',
+        background_color: '#e9f2fc',
         categories: ['travel', 'navigation'],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },

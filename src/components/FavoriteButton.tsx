@@ -1,6 +1,7 @@
 import { IoStar, IoStarOutline } from 'react-icons/io5'
 import { toggleFavorite, useFavorite } from '../data/favorites'
 import type { FavoriteKind } from '../data/types'
+import { IconButton } from './IconButton'
 
 interface Props {
   kind: FavoriteKind
@@ -13,20 +14,16 @@ interface Props {
 export function FavoriteButton({ kind, refId, label, onNamed }: Props) {
   const favorite = useFavorite(kind, refId)
   const active = !!favorite
-  const text = active ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'
   return (
-    <button
-      type="button"
-      className={`icon-button fav${active ? ' active' : ''}`}
+    <IconButton
+      icon={active ? IoStar : IoStarOutline}
+      label={active ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
+      className={`fav${active ? ' active' : ''}`}
       aria-pressed={active}
-      aria-label={text}
-      title={text}
       onClick={() => {
         if (favorite?.nickname && onNamed) onNamed()
         else void toggleFavorite(kind, refId, label)
       }}
-    >
-      {active ? <IoStar aria-hidden="true" /> : <IoStarOutline aria-hidden="true" />}
-    </button>
+    />
   )
 }

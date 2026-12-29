@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react'
 import { IoChevronForward } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
-import { motorwayInfo } from '../data/names'
 import type { Route, Trip } from '../data/types'
+import { tripUrl } from '../links'
+import { MotorwayBadge } from './MotorwayBadge'
 import { RouteBadge } from './RouteBadge'
+import { TwoLines } from './TwoLines'
 
 interface Props {
   trip: Trip
   route?: Route
   stopId: string
+  /** Fermata in cui scendere, se è nota */
+  alightId?: string
   time: string
   title: ReactNode
   detail?: string
@@ -16,25 +20,19 @@ interface Props {
 }
 
 /** Riga di un elenco di corse: ora, destinazione, linea e autostrada */
-export function TripRow({ trip, route, stopId, time, title, detail, aside }: Props) {
-  const motorway = motorwayInfo(trip)
+export function TripRow({ trip, route, stopId, alightId, time, title, detail, aside }: Props) {
   return (
     <li>
-      <Link
-        to={`/corsa/${encodeURIComponent(route?.id ?? '')}/${encodeURIComponent(trip.id)}?da=${encodeURIComponent(stopId)}`}
-        className="row"
-      >
+      <Link to={tripUrl(route?.id ?? '', trip.id, stopId, alightId)} className="row">
         <time className="time">{time}</time>
-        <span className="two-lines">
-          <span className="primary">{title}</span>
-          {detail && <span className="secondary">{detail}</span>}
+        <TwoLines primary={title} secondary={detail}>
           <span className="tags">
             <RouteBadge route={route} />
-            {motorway?.uses && <span className="secondary">{motorway.label}</span>}
+            <MotorwayBadge trip={trip} />
+            {aside && <span className="aside">{aside}</span>}
           </span>
-        </span>
-        {aside && <span className="aside">{aside}</span>}
-        <IoChevronForward className="chevron" aria-hidden="true" />
+        </TwoLines>
+        <IoChevronForward className="chevron" />
       </Link>
     </li>
   )
