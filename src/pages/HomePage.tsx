@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { IoLocate, IoLocationSharp, IoSearch } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
 import { CardDeck } from '../components/CardDeck'
 import { IconButton } from '../components/IconButton'
 import { ListSection } from '../components/ListSection'
 import { NextBusCard } from '../components/NextBusCard'
+import { Ghost, NextBusPlaceholder } from '../components/NextBusPlaceholder'
 import { Notice } from '../components/Notice'
 import { PageHead } from '../components/PageHead'
 import { TripRow } from '../components/TripRow'
@@ -15,7 +16,7 @@ import { directionName, stopLabel } from '../data/names'
 import { favoriteTrips, nearbyTrips, type NextTrip } from '../data/nearby'
 import { formatClock, formatDistance } from '../data/time'
 import { useNow } from '../hooks/useNow'
-import { usePosition, type PositionStatus } from '../hooks/usePosition'
+import { hasConsent, locate, usePosition, type PositionStatus } from '../hooks/usePosition'
 
 const LOCATION_HELP: Partial<Record<PositionStatus, { title: string; text: string; button?: string }>> = {
   ask: {
@@ -34,23 +35,40 @@ const LOCATION_HELP: Partial<Record<PositionStatus, { title: string; text: strin
   },
 }
 
+const Direction = ({ label, children }: { label: string; children: ReactNode }) => (
+  <span className="direction">
+    <small>{label}</small> {children}
+  </span>
+)
+
 const tripKey = (t: NextTrip) => `${t.trip.id}-${t.departure}`
 
 /** Card lasciata davanti, per ritrovarla tornando in Home */
 let savedCard: string | undefined
 
+interface HomeTrips extends Awaited<ReturnType<typeof nearbyTrips>> {
+  /** Cercate intorno all'utente, non tra i preferiti */
+  near: boolean
+  at: number
+}
+
+/** Ultime corse trovate: tornando in Home entro un minuto si rivedono subito, mentre si aggiornano */
+let savedTrips: HomeTrips | undefined
+const SAVED_FOR = 60_000
+
 export default function HomePage({ syncing }: { syncing: boolean }) {
   const now = useNow()
   const minute = Math.floor(now / 60_000)
-  const { position, status, locate } = usePosition()
+  const { position, status } = usePosition()
   const nicknames = useNicknames()
   const hasData = useLiveQuery(async () => (await db.routes.count()) > 0)
 
   const trips = useLiveQuery(async () => {
     const at = Date.now()
-    if (position) return { near: true, ...(await nearbyTrips(position, at)) }
-    return { near: false, ...(await favoriteTrips(at)) }
-  }, [position?.lat, position?.lon, minute])
+    const found = position ? await nearbyTrips(position, at) : await favoriteTrips(at)
+    savedTrips = { ...found, near: !!position, at }
+    return savedTrips
+  }, [position?.lat, position?.lon, minute], savedTrips && now - savedTrips.at < SAVED_FOR ? savedTrips : undefined)
 
   // Finché si cerca la posizione non mostriamo le preferite, che sparirebbero subito dopo
   const waiting = status === 'checking' || status === 'locating'
@@ -69,22 +87,36 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
   // La prima card viene dalla posizione anche quando parte da una fermata preferita
   const fromFavorites = !position || (front?.favorite && (front !== cards[0] || !!front.alight))
   const help = LOCATION_HELP[status]
+  // Senza un consenso già dato, dopo il controllo del permesso arriva la richiesta: le card non servono
+  const undecided = status === 'checking' && !hasConsent()
+  const placeholder = !ready && !help && !undecided && hasData !== false
+  const progress = position ? 'Cerco la prossima corsa…' : 'Cerco la tua posizione…'
 
   return (
     <section className="page">
       <PageHead
         title={
           front?.destination ? (
-            <span className="direction">
-              <small>{fromFavorites ? 'Dai tuoi preferiti' : 'Dalla tua posizione'}, direzione:</small> {directionName(front.destination, front.stop)}
-            </span>
+            <Direction label={`${fromFavorites ? 'Dai tuoi preferiti' : 'Dalla tua posizione'}, direzione:`}>
+              {directionName(front.destination, front.stop)}
+            </Direction>
+          ) : placeholder ? (
+            <Direction label={progress}>
+              <Ghost>Destinazione</Ghost>
+            </Direction>
           ) : (
             'Prossimo bus'
           )
         }
       >
-        {position && <IconButton icon={IoLocate} label="Aggiorna la posizione" onClick={locate} />}
+        {(position || placeholder) && <IconButton icon={IoLocate} label="Aggiorna la posizione" disabled={!position} onClick={() => void locate()} />}
       </PageHead>
+
+      <p className="visually-hidden" role="status">
+        {placeholder && progress}
+      </p>
+
+      {placeholder && <NextBusPlaceholder />}
 
       {next && (
         <CardDeck items={cards} itemKey={tripKey} current={currentCard} onChange={showCard}>
@@ -92,14 +124,14 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
         </CardDeck>
       )}
 
-      {!next && !help && (
-        <Notice live title={hasData !== false && ready ? 'Nessuna corsa vicina' : undefined}>
-          {hasData === false && !syncing ? (
-            <p>Gli orari non sono ancora sul dispositivo. Collegati a internet per scaricarli.</p>
-          ) : hasData === false ? (
-            <p>Sto scaricando gli orari. Succede solo la prima volta, poi funzionano anche offline.</p>
-          ) : !ready ? (
-            <p>{status === 'locating' ? 'Cerco la tua posizione…' : 'Cerco la prossima corsa…'}</p>
+      {!next && !help && (ready || hasData === false) && (
+        <Notice live title={hasData !== false ? 'Nessuna corsa vicina' : undefined}>
+          {hasData === false ? (
+            <p>
+              {syncing
+                ? 'Sto scaricando gli orari. Succede solo la prima volta, poi funzionano anche offline.'
+                : 'Gli orari non sono ancora sul dispositivo. Collegati a internet per scaricarli.'}
+            </p>
           ) : (
             <>
               <p>Nelle prossime 24 ore non parte nessun bus Cotral entro 30 km da te.</p>
@@ -119,7 +151,7 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
             {status !== 'ask' && !next && ' Oppure salva una fermata o una corsa tra i preferiti: le prossime partenze compariranno qui.'}
           </p>
           {help.button && (
-            <button type="button" className="button" onClick={locate}>
+            <button type="button" className="button" onClick={() => void locate()}>
               {help.button}
             </button>
           )}

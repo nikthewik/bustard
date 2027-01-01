@@ -37,15 +37,13 @@ export function useFavorite(kind: FavoriteKind, ref: string): Favorite | undefin
 }
 
 /** Nomi scelti dall'utente. Valgono solo per la fermata salvata, non per quella opposta. */
-export async function getNicknames(): Promise<Nicknames> {
-  const stops = await favoriteStops().toArray()
-  return new Map(stops.flatMap((f) => (f.nickname ? [[f.ref, f.nickname] as const] : [])))
-}
+export const nicknamesOf = (stops: Favorite[]): Nicknames =>
+  new Map(stops.flatMap((f) => (f.nickname ? [[f.ref, f.nickname] as const] : [])))
 
 const NONE: Nicknames = new Map()
 
 export function useNicknames(): Nicknames {
-  return useLiveQuery(getNicknames) ?? NONE
+  return useLiveQuery(async () => nicknamesOf(await favoriteStops().toArray())) ?? NONE
 }
 
 async function loadFavorites() {

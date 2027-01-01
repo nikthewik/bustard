@@ -6,7 +6,7 @@ import type { Stop } from './types'
 
 const MAX_RECENT = 8
 
-export interface RecentTrip {
+interface RecentTrip {
   id: string
   from: Stop
   to: Stop

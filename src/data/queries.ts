@@ -2,7 +2,7 @@ import { db } from './db'
 import { hasPosition, type LocatedStop } from './geo'
 import { stopGroup } from './groups'
 import { stopLabel } from './names'
-import { activeServices, arrivalAt, boardingPositions, indexById, isBoardable, routeIdsOf } from './timetable'
+import { arrivalAt, boardingPositions, indexById, isBoardable, loadTimetable, routeIdsOf, terminusId } from './timetable'
 import type { Route, RouteData, Stop, Trip } from './types'
 
 export interface Departure {
@@ -23,26 +23,18 @@ export interface Journey extends Departure {
 /** Una corsa trovata, prima di leggere i nomi di linea e capolinea */
 type Hit<T extends Departure> = Omit<T, 'route' | 'headsign'> & { data: RouteData }
 
-/** Orari delle linee e servizi attivi in una data */
-async function loadTimetable(routeIds: string[], date: Date) {
-  const [services, datas] = await Promise.all([activeServices(date), db.route_data.bulkGet(routeIds)])
-  return { services, datas: datas.filter((d) => d !== undefined) }
-}
-
-const lastStopId = ({ trip, data }: { trip: Trip; data: RouteData }) => data.patterns[trip.pattern].at(-1)!
-
 /** Mette le corse in ordine di partenza e aggiunge linea e destinazione */
 async function describe<T extends Departure>(hits: Hit<T>[]) {
   const [routeRows, stopRows] = await Promise.all([
     db.routes.bulkGet([...new Set(hits.map((h) => h.data.route_id))]),
-    db.stops.bulkGet([...new Set(hits.map(lastStopId))]),
+    db.stops.bulkGet([...new Set(hits.map((h) => terminusId(h.data, h.trip)))]),
   ])
   const routes = indexById(routeRows)
   const stops = indexById(stopRows)
   return hits
     .sort((a, b) => a.departure - b.departure)
     .map(({ data, ...hit }) => {
-      const last = stops.get(lastStopId({ trip: hit.trip, data }))
+      const last = stops.get(terminusId(data, hit.trip))
       // Nei dati Cotral l'headsign manca spesso: vale il capolinea
       return { ...hit, route: routes.get(data.route_id), headsign: hit.trip.headsign ?? (last ? stopLabel(last) : '') }
     })
@@ -97,7 +89,7 @@ export async function journeysBetween(fromId: string, toId: string, date: Date, 
   return describe(hits)
 }
 
-export interface TripStop {
+interface TripStop {
   stop?: Stop
   stop_id: string
   arrival: number
