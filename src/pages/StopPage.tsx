@@ -10,24 +10,15 @@ import { RenameDialog } from '../components/RenameDialog'
 import { StopFavoriteButton } from '../components/StopFavoriteButton'
 import { TripRow } from '../components/TripRow'
 import { db } from '../data/db'
+import { mostFrequent, towards } from '../data/directions'
 import { useNicknames } from '../data/favorites'
 import { hasPosition } from '../data/geo'
 import { stopGroup } from '../data/groups'
 import { sideLabel, stopHeading } from '../data/names'
-import { departuresFromStop, type Departure } from '../data/queries'
+import { departuresFromStop } from '../data/queries'
 import { formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import { useUrlParams } from '../hooks/useUrlParams'
 import { mapUrl } from '../links'
-
-/** Le due destinazioni più frequenti, per capire il senso di marcia */
-function mainDirections(departures: Departure[]): string {
-  const counts = new Map<string, number>()
-  for (const d of departures) counts.set(d.headsign, (counts.get(d.headsign) ?? 0) + 1)
-  const names = [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name)
-  const others = names.length - 2
-  if (others > 0) return `${names.slice(0, 2).join('; ')} e ${others === 1 ? "un'altra destinazione" : `altre ${others} destinazioni`}`
-  return names.join('; ')
-}
 
 export default function StopPage() {
   const { stopId = '' } = useParams()
@@ -133,7 +124,7 @@ export default function StopPage() {
                   : 'Si sale da una fermata vicina con lo stesso nome'
                 : 'Si sale qui'}
             </strong>
-            {shown && shown.length > 0 && <span>Verso {mainDirections(shown)}</span>}
+            {shown && shown.length > 0 && <span>{towards(mostFrequent(shown.map((d) => d.headsign)), '; ')}</span>}
           </p>
           {hasPosition(shownStop) && (
             <MapLink stopId={shownStop.id} label="Mostra questa fermata sulla mappa" title="Dove salire" />

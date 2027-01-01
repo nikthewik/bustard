@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/): the first number changes when something people rely on breaks or the app changes radically, the second for new features, the third for fixes. Timetable updates are not versions: they arrive every day on their own.
 
+## 1.2.0
+
+- **Search** suggests several stops near you, with their distance and where their buses go, so you can tell the two sides of a road apart. Suggestions are grouped into nearby stops, favorites and all the others.
+- Once you've chosen where you leave from, Search only suggests stops you can reach without changing bus, on the date and from the time you set. Date and time now come first.
+- On iPhone, the suggestions stay above the keyboard.
+- **Map** shows where you are, with a button to center on you.
+- Tap a stop on the map to see all the directions of its buses, or that it only has arrivals.
+- **Home** remembers that you share your position, so the next buses are ready as soon as you open the app. While it looks for them, a placeholder keeps the page from jumping.
+- The last rows of a page no longer end up hidden behind the tab bar on iPhone.
+
 ## 1.1.0
 
 - **Home** tells you at a glance where each bus is headed: the title is the direction of the card in front.

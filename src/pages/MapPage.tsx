@@ -1,11 +1,11 @@
 import 'leaflet/dist/leaflet.css'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MapContainer, Marker, TileLayer } from 'react-leaflet'
 import { useSearchParams } from 'react-router-dom'
 import { FavoritesLayer } from '../components/map/FavoritesLayer'
 import { FocusStop } from '../components/map/FocusStop'
-import { LocateButton, SaveView, ZoomButtons } from '../components/map/MapControls'
+import { SaveView, UserPosition, ZoomButtons } from '../components/map/MapControls'
 import { openedIcon } from '../components/map/markers'
 import { StopPopup } from '../components/map/StopPopup'
 import { StopsLayer } from '../components/map/StopsLayer'
@@ -14,18 +14,13 @@ import { RenameDialog } from '../components/RenameDialog'
 import { useFavoriteStopIds } from '../data/favorites'
 import { mapStops } from '../data/queries'
 import type { Stop } from '../data/types'
+import { useMounted } from '../hooks/useMounted'
 
 /** Fermata con il riquadro aperto, ricordata anche cambiando pagina */
 function useOpenStop() {
   const [openId, setOpenId] = useState(saved.openId)
-  const mounted = useRef(false)
+  const mounted = useMounted()
 
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
   useEffect(() => {
     saved.openId = openId
   }, [openId])
@@ -71,7 +66,7 @@ export default function MapPage() {
         {focused && <FocusStop stop={focused} ring={opened !== focused || isFavorite(focused)} onOpen={open} />}
         {opened && !isFavorite(opened) && <Marker position={latLng(opened)} icon={openedIcon} interactive={false} keyboard={false} />}
         {opened && <StopPopup key={opened.id} stop={opened} onClose={() => close(opened)} onRename={() => setRenaming(opened)} />}
-        <LocateButton />
+        <UserPosition />
       </MapContainer>
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}
     </div>

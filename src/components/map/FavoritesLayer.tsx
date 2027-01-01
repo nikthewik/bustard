@@ -1,10 +1,11 @@
-import { Marker, Tooltip, useMap } from 'react-leaflet'
+import { Marker, Tooltip } from 'react-leaflet'
 import { useNicknames } from '../../data/favorites'
 import type { LocatedStop } from '../../data/geo'
 import { isSameStop } from '../../data/groups'
 import { stopLabel } from '../../data/names'
 import { favoriteIcon } from './markers'
-import { latLng, zoomToStop } from './view'
+import { useStopTap } from './useStopTap'
+import { latLng } from './view'
 
 interface Props {
   stops: LocatedStop[]
@@ -15,7 +16,7 @@ interface Props {
 
 /** Fermate preferite: sempre visibili, anche quando le altre sono raggruppate */
 export function FavoritesLayer({ stops, focused, onOpen }: Props) {
-  const map = useMap()
+  const onTap = useStopTap(onOpen)
   const nicknames = useNicknames()
   // Il nome non deve coprire la fermata opposta, se è quella richiesta
   const nameSide = (s: LocatedStop) =>
@@ -27,12 +28,7 @@ export function FavoritesLayer({ stops, focused, onOpen }: Props) {
       icon={favoriteIcon}
       title={stopLabel(s, nicknames)}
       zIndexOffset={1000}
-      eventHandlers={{
-        click: () => {
-          onOpen(s)
-          zoomToStop(map, s)
-        },
-      }}
+      eventHandlers={onTap(s)}
     >
       {nicknames.has(s.id) && (
         <Tooltip key={nameSide(s)} permanent direction={nameSide(s)} offset={[0, nameSide(s) === 'top' ? -14 : 14]} className="stop-name">

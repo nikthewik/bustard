@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { CircleMarker, Marker, useMap, useMapEvents } from 'react-leaflet'
 import type { LocatedStop } from '../../data/geo'
 import { clusterIcon, COTRAL } from './markers'
-import { latLng, zoomToStop } from './view'
+import { useStopTap } from './useStopTap'
+import { latLng } from './view'
 
 /** Oltre questo numero di fermate visibili le raggruppiamo */
 const MAX_MARKERS = 600
@@ -35,6 +36,7 @@ function clusterStops(stops: LocatedStop[], map: LeafletMap, zoom: number): Clus
 /** Le fermate visibili, una per una o raggruppate se sono troppe */
 export function StopsLayer({ stops, onOpen }: { stops: LocatedStop[]; onOpen: (stop: LocatedStop) => void }) {
   const map = useMap()
+  const onTap = useStopTap(onOpen)
   const readView = () => ({ bounds: map.getBounds(), zoom: map.getZoom() })
   const [view, setView] = useState(readView)
   const update = () => setView(readView())
@@ -60,12 +62,7 @@ export function StopsLayer({ stops, onOpen }: { stops: LocatedStop[]; onOpen: (s
       center={latLng(s)}
       radius={7}
       pathOptions={{ color: '#fff', weight: 2, fillColor: COTRAL, fillOpacity: 1 }}
-      eventHandlers={{
-        click: () => {
-          onOpen(s)
-          zoomToStop(map, s)
-        },
-      }}
+      eventHandlers={onTap(s)}
     />
   ))
 }

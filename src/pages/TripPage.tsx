@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
+import type { IconType } from 'react-icons'
 import { IoBusOutline, IoChevronDown, IoChevronUp, IoPersonOutline, IoTimeOutline } from 'react-icons/io5'
 import { MdOutlineAltRoute, MdTag } from 'react-icons/md'
 import { Link, useParams } from 'react-router-dom'
@@ -33,6 +34,16 @@ function skippedStops(boarding: number, alighting: number, last: number): Skippe
   // Una sola non si nasconde: la riga occuperebbe lo stesso spazio
   return groups.filter((g) => g.to > g.from)
 }
+
+/** Riga del riepilogo */
+const Detail = ({ icon: Icon, label, children }: { icon: IconType; label: string; children: ReactNode }) => (
+  <div>
+    <dt>
+      <Icon /> {label}
+    </dt>
+    <dd>{children}</dd>
+  </div>
+)
 
 export default function TripPage() {
   const { routeId = '', tripId = '' } = useParams()
@@ -76,41 +87,24 @@ export default function TripPage() {
 
       <dl className="card details">
         {travelTime !== undefined && (
-          <div>
-            <dt>
-              <IoPersonOutline /> Durata viaggio
-            </dt>
-            <dd>{formatDuration(travelTime)}</dd>
-          </div>
+          <Detail icon={IoPersonOutline} label="Durata viaggio">
+            {formatDuration(travelTime)}
+          </Detail>
         )}
-        <div>
-          <dt>
-            <IoBusOutline /> Durata corsa
-          </dt>
-          <dd>{formatDuration(last.arrival - first.departure)}</dd>
-        </div>
-        <div>
-          <dt>
-            <IoTimeOutline /> Orario corsa
-          </dt>
-          <dd>
-            {formatTime(first.departure)} – {formatTime(last.arrival)}
-          </dd>
-        </div>
+        <Detail icon={IoBusOutline} label="Durata corsa">
+          {formatDuration(last.arrival - first.departure)}
+        </Detail>
+        <Detail icon={IoTimeOutline} label="Orario corsa">
+          {formatTime(first.departure)} – {formatTime(last.arrival)}
+        </Detail>
         {motorway && (
-          <div>
-            <dt>
-              <MdOutlineAltRoute /> Autostrada
-            </dt>
-            <dd>{motorway.uses ? <MotorwayBadge trip={trip} /> : motorway.label}</dd>
-          </div>
+          <Detail icon={MdOutlineAltRoute} label="Autostrada">
+            {motorway.uses ? <MotorwayBadge trip={trip} /> : motorway.label}
+          </Detail>
         )}
-        <div>
-          <dt>
-            <MdTag /> Numero corsa
-          </dt>
-          <dd>{trip.id}</dd>
-        </div>
+        <Detail icon={MdTag} label="Numero corsa">
+          {trip.id}
+        </Detail>
       </dl>
 
       <h3 className="list-title">{stops.length} fermate</h3>
