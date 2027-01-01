@@ -49,6 +49,8 @@
   /* --star è per le scritte, che devono leggersi; le icone usano --signal con un bordo ambra */
   --star: #8a5b00;
   --star-edge: #b87a00;
+  /* La posizione dell'utente: più acceso del blu delle fermate */
+  --user: #0a84ff;
   --danger: #b81f17;
   --warn-bg: #ffeebd;
   --error-bg: #fddedb;
@@ -142,7 +144,9 @@ svg { flex: none; }
  * Niente 100vh: nell'app installata su iPhone conta anche la barra di stato e la pagina uscirebbe dallo schermo
  */
 html, body, .app-main { overscroll-behavior: none; }
-.app-main { height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: var(--bottom); }
+.app-main { height: 100%; overflow-y: auto; display: flex; flex-direction: column; }
+/* Lo spazio per la barra delle tab. Non con padding-bottom: Safari può non contarlo nello scorrimento, e la fine della pagina resterebbe coperta */
+.app-main::after { content: ''; flex: none; height: var(--bottom); }
 
 .app-header {
   position: sticky; top: 0; z-index: 1100; flex: none;
@@ -255,7 +259,7 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 .row-link { flex: 1; min-width: 0; padding: var(--row) var(--near) var(--row) var(--pad); color: inherit; text-decoration: none; }
 .two-lines { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
 .primary { font-weight: 600; overflow-wrap: anywhere; }
-.secondary { font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
+.secondary, .side-note span, .suggestions-note, .alert p { font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem var(--near); margin-top: 0.15rem; }
 .aside { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
 .chevron { color: var(--muted); opacity: 0.6; }
@@ -303,7 +307,6 @@ li.row .icon-button.active { color: var(--signal); }
 .side-note p { flex: 1; min-width: 0; text-wrap: pretty; }
 .side-note.other::before { background: var(--signal); }
 .side-note strong, .side-note span { display: block; }
-.side-note span { font-size: 0.875rem; color: var(--muted); }
 
 /* Metro: orari per direzione */
 .metro-direction { display: grid; gap: var(--row); padding: var(--pad); }
@@ -351,12 +354,18 @@ li.row .icon-button.active { color: var(--signal); }
 .stop-picker input:focus { outline: none; }
 .stop-picker-row:focus-within { box-shadow: inset 0 -2px var(--tint); }
 .stop-picker input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
-.suggestions { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; max-height: 20rem; overflow: auto; margin: 0; padding: 0; list-style: none; border-radius: var(--radius); }
+.suggestions { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; max-height: min(24rem, var(--room, 24rem)); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius); }
 /* Sotto ci sono altri campi: qui il vetro è più denso */
 .suggestions, .toast, dialog.alert, .leaflet-container .leaflet-popup-content-wrapper, .leaflet-tooltip.stop-name { background: var(--dense); }
 .suggestions.none { padding: var(--pad); color: var(--muted); }
-.suggestions-title { padding: var(--row) var(--pad) var(--near); font-size: 0.8rem; color: var(--muted); }
+.suggestions ul { margin: 0; padding: 0; list-style: none; }
 .suggestions li + li { border-top: 0.5px solid var(--separator); }
+/* Il titolo di ogni gruppo resta in vista mentre si scorre: fondo pieno, o si leggerebbero le voci sotto */
+.suggestions-title { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--near); padding: var(--near) var(--pad); background: linear-gradient(var(--fill), var(--fill)), var(--solid); font-size: 0.875rem; font-weight: 700; }
+.suggestions-title svg, .suggestions .distance svg:not(.starred) { font-size: 1.05rem; color: var(--tint); }
+.suggestions-title svg.starred { color: var(--signal); }
+.suggestions-note { padding: var(--row) var(--pad); }
+.suggestions .distance { flex: none; display: flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted); }
 .suggestions button { display: flex; align-items: center; gap: var(--near); width: 100%; min-height: 60px; padding: var(--row) var(--pad); border: 0; background: none; text-align: left; }
 .suggestions button:hover { background: var(--fill); }
 
@@ -379,7 +388,7 @@ li.row .icon-button.active { color: var(--signal); }
 .deck-dots i.active { background: var(--tint); opacity: 1; }
 
 /* Prossimo bus: il cartello della fermata */
-.next-bus { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; isolation: isolate; border-radius: var(--radius); background: linear-gradient(var(--cap-top), var(--cap-bottom)); color: #fff; box-shadow: var(--shine), 0 8px 24px rgb(15 58 130 / 0.3); }
+.next-bus { --separator: rgb(255 255 255 / 0.35); flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; isolation: isolate; border-radius: var(--radius); background: linear-gradient(var(--cap-top), var(--cap-bottom)); color: #fff; box-shadow: var(--shine), 0 8px 24px rgb(15 58 130 / 0.3); }
 /* Riflesso in alto e, sulle card dietro, velo che le schiarisce */
 .next-bus::before { content: ''; position: absolute; inset: 1px 1px auto; height: 5rem; z-index: -1; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; background: linear-gradient(rgb(255 255 255 / 0.1), transparent); }
 .next-bus::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #9cc9f7; opacity: calc(var(--depth, 0) * 0.28); transition: opacity 300ms; }
@@ -408,17 +417,33 @@ li.row .icon-button.active { color: var(--signal); }
 .route-line strong { display: block; font-size: 1.1rem; line-height: 1.25; }
 .route-line small { display: block; color: #b5d6f8; font-size: 0.875rem; font-weight: 600; }
 
-.facts { display: grid; gap: var(--near); margin: 0; padding: var(--row) var(--pad); list-style: none; border-top: 0.5px solid rgb(255 255 255 / 0.35); }
+.facts { display: grid; gap: var(--near); margin: 0; padding: var(--row) var(--pad); list-style: none; border-top: 0.5px solid var(--separator); }
 .facts li { display: flex; align-items: center; gap: var(--near); font-variant-numeric: tabular-nums; }
 .facts svg, .hash { width: 1.3rem; height: 1.3rem; flex: none; color: #b5d6f8; }
 .hash { display: grid; place-items: center; font-weight: 700; }
-.next-bus-actions { display: flex; border-top: 0.5px solid rgb(255 255 255 / 0.35); }
-.next-bus-actions a { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--near); min-height: 52px; color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.next-bus-actions a + a { border-left: 0.5px solid rgb(255 255 255 / 0.35); }
+.next-bus-actions { display: flex; border-top: 0.5px solid var(--separator); }
+.next-bus-actions > * { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--near); min-height: 52px; color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.next-bus-actions a + a { border-left: 0.5px solid var(--separator); }
 .next-bus-actions svg { font-size: 1.2rem; }
 
 /* I collegamenti restano nel colore del testo */
 .credits a { color: inherit; }
+/* Segnaposto delle card mentre si cercano le corse: barre al posto dei testi, pallini senza significato */
+.ghost { display: inline-block; line-height: 1; white-space: nowrap; border-radius: 0.35em; background: var(--fill); color: transparent; user-select: none; -webkit-user-select: none; }
+.next-bus .ghost { background: rgb(255 255 255 / 0.22); }
+.placeholder .route-line li::after, .placeholder .route-line .here::after { border-color: transparent; background: #8dbcf0; }
+/* L'altezza più comune delle card vere, con i nomi lunghi su due righe */
+.placeholder .deck-card { min-height: 27.5rem; }
+.placeholder .facts li { min-height: 1.5em; }
+.placeholder .deck-nav { min-height: var(--control); }
+@media (prefers-reduced-motion: no-preference) {
+  .ghost { animation: ghost 1s ease-in-out infinite alternate; }
+}
+@keyframes ghost { to { opacity: 0.45; } }
+@media (forced-colors: active) {
+  .ghost, .next-bus .ghost { forced-color-adjust: none; background: GrayText; }
+}
+
 .credits { margin-top: var(--near); display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); text-align: center; text-wrap: balance; }
 .credits p:first-child { font-weight: 600; }
 
@@ -453,15 +478,17 @@ li.row .icon-button.active { color: var(--signal); }
 
 /* Mappa */
 /* La mappa arriva in fondo, sotto la barra */
-.app-main:has(.map-page) { padding-bottom: 0; }
+.app-main:has(.map-page)::after { content: none; }
 .map .leaflet-bottom { bottom: var(--bottom); }
 .map-page { flex: 1; min-height: 0; position: relative; }
 .map { height: 100%; width: 100%; z-index: 0; }
 /* Due classi: gli stili di Leaflet arrivano dopo i nostri e imporrebbero il loro carattere */
 .map.leaflet-container { font: inherit; }
 /* Due classi: Leaflet imposta display: block sulle sue icone */
-.leaflet-marker-icon.stop-group { display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: var(--cotral); color: #fff; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
-.leaflet-marker-icon.stop-favorite { display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: var(--signal); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }
+.leaflet-marker-icon:is(.stop-group, .stop-favorite, .stop-opened, .user-position) { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; }
+.leaflet-marker-icon:is(.stop-opened, .user-position) { border-width: 3px; }
+.leaflet-marker-icon.stop-group { background: var(--cotral); color: #fff; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
+.leaflet-marker-icon.stop-favorite { background: var(--signal); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }
 .stop-favorite svg { width: 18px; height: 18px; fill: var(--cap-bottom); }
 .leaflet-tooltip.stop-name { padding: 0.25rem 0.6rem; border: 0; border-radius: var(--capsule); color: var(--text); font-size: 0.85rem; font-weight: 700; }
 .leaflet-tooltip.stop-name::before { content: none; }
@@ -481,25 +508,27 @@ li.row .icon-button.active { color: var(--signal); }
 .leaflet-container .leaflet-popup-tip { background: var(--solid); }
 .leaflet-container .leaflet-popup-content-wrapper { border-radius: var(--radius); color: var(--text); }
 .leaflet-container .leaflet-popup-content { width: auto !important; margin: var(--pad); font-size: 1rem; line-height: 1.35; }
-.stop-popup { display: grid; gap: var(--near); width: 17rem; }
+.stop-popup { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--near); width: min(20rem, 100vw - 3rem); }
 /* Nome, stella e x sulla stessa riga; la x, che Leaflet mette fuori dal contenuto, rispetta gli stessi margini */
 .stop-popup-head { display: flex; align-items: flex-start; gap: 0.25rem; padding: 0 36px 0.25rem 0; }
 .stop-popup-head .two-lines { padding-top: 5px; }
 .stop-popup-head .icon-button { margin: -6px 0; }
 .map.leaflet-container a.leaflet-popup-close-button { top: var(--pad); right: var(--pad); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: var(--muted); font: 500 1.35rem/1 system-ui, sans-serif; }
 .map.leaflet-container a.leaflet-popup-close-button::after { content: ''; position: absolute; inset: -6px; }
+/* Ai capolinea le direzioni sono decine: oltre cinque righe (12-15 nomi) l'elenco scorre, e la riga tagliata a metà lo fa capire */
+.map.leaflet-container .stop-popup-directions { min-height: 1.125rem; max-height: calc(5.5 * 1.125rem); margin: 0 0 0.25rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 0.875rem; line-height: 1.125rem; color: var(--muted); }
 .leaflet-container .stop-popup a.button { color: var(--on-tint); }
 
 .map .leaflet-overlay-pane { transition: opacity 180ms ease-out; }
 .map.flying .leaflet-overlay-pane { opacity: 0; transition-duration: 60ms; }
-.leaflet-marker-icon.stop-opened { border-radius: 50%; border: 3px solid #fff; background: var(--cotral); box-shadow: 0 0 0 3px var(--signal), 0 2px 6px rgb(0 0 0 / 0.4); }
+.leaflet-marker-icon.user-position { background: var(--user); box-shadow: 0 0 0 10px rgb(10 132 255 / 0.25), 0 1px 5px rgb(0 0 0 / 0.5); }
+.leaflet-marker-icon.stop-opened { background: var(--cotral); box-shadow: 0 0 0 3px var(--signal), 0 2px 6px rgb(0 0 0 / 0.4); }
 
 /* Finestra di dialogo */
 dialog.alert { width: min(20rem, calc(100vw - 3rem)); margin-top: 18vh; padding: 0; border: 0; border-radius: var(--radius); color: var(--text); text-align: center; overscroll-behavior: contain; }
 dialog.alert::backdrop { background: rgb(6 24 48 / 0.45); overflow: hidden; overscroll-behavior: contain; }
 .alert form { display: grid; gap: var(--row); padding: var(--pad); }
 .alert h1 { font-size: 1.1rem; line-height: 1.25; text-wrap: balance; }
-.alert p { font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
 .alert input { min-width: 0; min-height: var(--control); padding: 0 var(--pad); border: 0.5px solid var(--muted); border-radius: var(--capsule); background: var(--fill); }
 .alert-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--near); }
 .alert .button.destructive { color: var(--danger); }

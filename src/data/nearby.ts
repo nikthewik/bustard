@@ -3,7 +3,7 @@ import { distanceMeters, hasPosition, type Position } from './geo'
 import { isSameStop, stopGroup } from './groups'
 import { journeyEnds } from './journeyId'
 import { NETWORKS, stopNetwork, type Network } from './networks'
-import { activeServices, arrivalAt, boardingPositions, isBoardable, routeIdsOf } from './timetable'
+import { activeServices, arrivalAt, boardingPositions, isBoardable, routeIdsOf, terminusId } from './timetable'
 import type { Route, RouteData, Stop, Trip } from './types'
 
 /** Una corsa in partenza da una fermata, con gli orari come istanti (ms) */
@@ -90,10 +90,8 @@ interface Hit {
 
 const isSameTrip = (a: Hit, b: Hit) => a.trip.id === b.trip.id && a.start === b.start
 
-const destinationId = (h: Hit) => h.data.patterns[h.trip.pattern].at(-1)
-
 /** Stessa fermata e stessa destinazione, a un altro orario */
-const isSameRide = (a: Hit, b: Hit) => a.c.stop.id === b.c.stop.id && destinationId(a) === destinationId(b)
+const isSameRide = (a: Hit, b: Hit) => a.c.stop.id === b.c.stop.id && terminusId(a.data, a.trip) === terminusId(b.data, b.trip)
 
 /**
  * Sceglie le corse da sfogliare, già nell'ordine in cui si vedono:
@@ -103,13 +101,13 @@ const isSameRide = (a: Hit, b: Hit) => a.c.stop.id === b.c.stop.id && destinatio
  * 4. per arrivare a cinque: le reti che mancano, altre destinazioni dalla stessa fermata, il lato opposto, altre fermate.
  * Le corse ripetute (stessa tratta, o stessa fermata e destinazione) vanno in fondo, dopo le altre.
  */
-function pickCards(sorted: Hit[], hasPosition: boolean): Hit[] {
+function pickCards(sorted: Hit[], located: boolean): Hit[] {
   const soonest = sorted[0]
   if (!soonest) return []
-  const wanted = sorted.find((h) => (hasPosition ? h.c.anyTrip : h.journey || h.favorite))
+  const wanted = sorted.find((h) => (located ? h.c.anyTrip : h.journey || h.favorite))
   // Ma una corsa di domani non passa davanti a un'altra che parte tra poco
   const best = wanted && wanted.wait <= soonest.wait + JOURNEY_WINDOW ? wanted : soonest
-  const { wait: firstWait } = hasPosition ? best : soonest
+  const { wait: firstWait } = located ? best : soonest
   // Se nella prossima ora non parte niente, contiamo dalla prima corsa utile
   const within = (time: number) => {
     const end = firstWait <= SOON ? time : firstWait + time
@@ -121,7 +119,7 @@ function pickCards(sorted: Hit[], hasPosition: boolean): Hit[] {
   }
   const isNew = (h: Hit) => !cards.some((c) => isSameTrip(c, h) || isSameRide(c, h))
 
-  if (hasPosition) add(best)
+  if (located) add(best)
 
   // La prossima corsa di ogni tratta; se la tratta è una sola, anche quella dopo
   const journeys = within(JOURNEY_WINDOW).filter((h) => h.journey)
@@ -133,7 +131,7 @@ function pickCards(sorted: Hit[], hasPosition: boolean): Hit[] {
   const soon = within(SOON)
   const others = soon.filter((h) => !h.journey)
   let anchor = best
-  if (hasPosition) {
+  if (located) {
     const isFar = (h: Hit) => (h.c.distance ?? 0) > RADII[0]
     for (const h of others.filter((h) => h.favorite)) {
       if (cards.filter((c) => c.journey || c.favorite).length >= MAX_SAVED_CARDS) break
@@ -153,7 +151,7 @@ function pickCards(sorted: Hit[], hasPosition: boolean): Hit[] {
   }
   const fromAnchor = (h: Hit) => h.c.stop.id === anchor.c.stop.id
   add(pool.find((h) => fromAnchor(h) && isNew(h)))
-  if (!hasPosition) for (const h of pool) if (h.favorite && !cards.some((c) => c.c.stop.id === h.c.stop.id)) add(h)
+  if (!located) for (const h of pool) if (h.favorite && !cards.some((c) => c.c.stop.id === h.c.stop.id)) add(h)
   add(pool.find((h) => !fromAnchor(h) && isSameStop(h.c.stop, anchor.c.stop) && isNew(h)))
   for (const h of pool) if (!cards.some((c) => isSameStop(c.c.stop, h.c.stop))) add(h)
   for (const h of pool) if (isNew(h)) add(h)
@@ -207,20 +205,16 @@ async function toNextTrip(hit: Hit, relation: NextTrip['relation']): Promise<Nex
   }
 }
 
-/** Corse che partono dalle fermate date nelle prossime 24 ore, anche a cavallo della mezzanotte */
-async function upcomingFrom(
-  candidates: Candidate[],
-  now: number,
-  onlyReachable: boolean,
-  hasPosition: boolean,
-): Promise<NearbyTrips> {
+/**
+ * Corse che partono dalle fermate date nelle prossime 24 ore, anche a cavallo della mezzanotte, dalla più comoda.
+ * Di ognuna teniamo la fermata migliore, cioè meno attesa e meno strada a piedi, e a parte quelle dei preferiti.
+ */
+async function findHits(candidates: Candidate[], now: number, onlyReachable: boolean): Promise<Hit[]> {
   const byId = new Map(candidates.map((c) => [c.stop.id, c]))
-  const routeIds = await routeIdsOf([...byId.keys()])
-  if (routeIds.length === 0) return NO_TRIPS
-
-  const days = await serviceDays(now)
-  const datas = await db.route_data.bulkGet(routeIds)
-  // Di ogni corsa teniamo la fermata migliore, cioè meno attesa e meno strada a piedi, e a parte quelle dei preferiti
+  const [days, datas] = await Promise.all([
+    serviceDays(now),
+    routeIdsOf([...byId.keys()]).then((ids) => db.route_data.bulkGet(ids)),
+  ])
   const best = new Map<string, Hit>()
   for (const data of datas) {
     if (!data) continue
@@ -255,8 +249,12 @@ async function upcomingFrom(
     }
   }
 
-  const sorted = [...best.values()].sort((a, b) => a.score - b.score)
-  const cards = pickCards(sorted, hasPosition)
+  return [...best.values()].sort((a, b) => a.score - b.score)
+}
+
+/** Sceglie le corse da mostrare tra quelle trovate. `located`: la ricerca parte dalla posizione dell'utente */
+async function chooseTrips(sorted: Hit[], located: boolean): Promise<NearbyTrips> {
+  const cards = pickCards(sorted, located)
   if (cards.length === 0) return NO_TRIPS
   const first = cards[0].c.stop
   const relation = (stop: Stop, i: number): NextTrip['relation'] =>
@@ -315,7 +313,7 @@ export async function nearbyTrips(position: Position, now: number, network?: Net
     const candidates = stops
       .filter(({ stop, distance }) => nearIds.has(stop.id) || (distance <= FAVORITE_RADIUS && favorites.has(stop.id)))
       .map((s) => ({ ...favorites.get(s.stop.id), ...s, anyTrip: nearIds.has(s.stop.id) }))
-    trips = await upcomingFrom(candidates, now, radius === RADII[0], true)
+    trips = await chooseTrips(await findHits(candidates, now, radius === RADII[0]), true)
     // Se rispondono solo i preferiti, guardiamo anche le altre fermate un po' più lontane
     if (trips.cards.some((t) => nearIds.has(t.stop.id))) break
   }
@@ -329,5 +327,5 @@ export async function favoriteTrips(now: number, network?: Network): Promise<Nea
     for (const side of await stopGroup(stop.id)) candidates.set(side.id, { stop: side, ...candidates.get(side.id), anyTrip: true })
   }
   const shown = [...candidates.values()].filter((c) => !network || stopNetwork(c.stop) === network)
-  return upcomingFrom(shown, now, false, false)
+  return chooseTrips(await findHits(shown, now, false), false)
 }

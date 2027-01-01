@@ -95,7 +95,7 @@ export function CardDeck<T>({ items, itemKey, current, onChange, children }: Pro
   const behind = Math.min(2, items.length - 1 - index)
 
   return (
-    <div className="deck-wrap">
+    <div>
       <div
         ref={deck}
         className={`deck${dragging ? ' dragging' : ''}`}

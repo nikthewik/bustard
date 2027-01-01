@@ -20,6 +20,7 @@ import { journeysBetween } from '../data/queries'
 import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../data/recentSearches'
 import { formatDuration, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import type { Stop } from '../data/types'
+import { usePosition } from '../hooks/usePosition'
 import { useUrlParams } from '../hooks/useUrlParams'
 
 /** Una corsa diretta si preferisce anche se arriva poco dopo, in secondi */
@@ -40,6 +41,7 @@ export default function SearchPage() {
   const [formKey, setFormKey] = useState(0)
   const recent = useRecentSearches()
   const nicknames = useNicknames()
+  const location = usePosition()
 
   useEffect(() => {
     let active = true
@@ -106,11 +108,7 @@ export default function SearchPage() {
         )}
       </PageHead>
       <form onSubmit={(e) => e.preventDefault()}>
-        <div className="card journey-fields" key={formKey}>
-          <StopPicker label="Da" value={from} onChange={(s) => choose(s, to)} />
-          <StopPicker label="A" from={from} value={to} onChange={(s) => choose(from, s)} />
-          <IconButton icon={IoSwapVertical} label="Inverti partenza e arrivo" title="Inverti" className="swap" onClick={() => chooseAll(to, from)} />
-        </div>
+        {/* Prima dei campi, perché data e ora filtrano le fermate proposte in "A" */}
         <div className="card split">
           <DateField
             value={date}
@@ -129,6 +127,11 @@ export default function SearchPage() {
               }}
             />
           </Field>
+        </div>
+        <div className="card journey-fields" key={formKey}>
+          <StopPicker label="Da" location={location} awayFrom={to} value={from} onChange={(s) => choose(s, to)} />
+          <StopPicker label="A" from={from && { stop: from, date, seconds: fromSeconds }} value={to} onChange={(s) => choose(from, s)} />
+          <IconButton icon={IoSwapVertical} label="Inverti partenza e arrivo" title="Inverti" className="swap" onClick={() => chooseAll(to, from)} />
         </div>
       </form>
 

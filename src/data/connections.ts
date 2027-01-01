@@ -3,7 +3,7 @@ import { distanceMeters, hasPosition } from './geo'
 import { stopGroup } from './groups'
 import { headsignOf } from './names'
 import { MAX_WALK, planJourneys, walkSeconds, type PlannedLeg } from './planner'
-import { indexById, isBoardable, routeIdsOf, serviceDays } from './timetable'
+import { indexById, isBoardable, loadTimetable, routeIdsOf, terminusId } from './timetable'
 import type { Route, Stop } from './types'
 
 export interface Leg extends Omit<PlannedLeg, 'data'> {
@@ -49,15 +49,11 @@ export async function connectionsBetween(fromId: string, toId: string, date: Dat
 
   const metro = stops.filter((s) => s.metro).map((s) => s.id)
   const routeIds = await routeIdsOf([...from.keys(), ...to.keys(), ...metro])
-  const [days, datas, routeRows] = await Promise.all([
-    serviceDays(date),
-    db.route_data.bulkGet(routeIds),
-    db.routes.bulkGet(routeIds),
-  ])
+  const [{ days, datas }, routeRows] = await Promise.all([loadTimetable(routeIds, date), db.routes.bulkGet(routeIds)])
   const routes = indexById(routeRows)
   const byId = indexById(stops)
 
-  return planJourneys({ routes: datas.filter((d) => d !== undefined), stops: byId, days, from, to, fromSeconds })
+  return planJourneys({ routes: datas, stops: byId, days, from, to, fromSeconds })
     .filter(({ legs }) => legs.length > 1 || !isEnd(fromGroup, legs[0].board) || !isEnd(toGroup, legs[0].alight))
     .map(({ legs, ...journey }) => ({
       ...journey,
@@ -65,7 +61,7 @@ export async function connectionsBetween(fromId: string, toId: string, date: Dat
       legs: legs.map(({ data, ...leg }) => ({
         ...leg,
         route: routes.get(data.route_id),
-        headsign: headsignOf(leg.trip, byId.get(data.patterns[leg.trip.pattern].at(-1)!)),
+        headsign: headsignOf(leg.trip, byId.get(terminusId(data, leg.trip))),
       })),
     }))
 }

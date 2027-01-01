@@ -13,4 +13,6 @@ export const favoriteIcon = divIcon({
   iconSize: [30, 30],
 })
 
+export const userIcon = divIcon({ className: 'user-position', iconSize: [20, 20] })
+
 export const openedIcon = divIcon({ className: 'stop-opened', iconSize: [22, 22] })

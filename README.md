@@ -62,17 +62,21 @@ Use the switch at the top to see everything or only *Cotral*, *ATAC* or *Metro*.
 
 The title above the cards tells you where the bus is headed. The first card is the best bus near you. Right after it come the journeys you saved, showing where to get off, and your favorite stops, if they are in the area.
 
+You share your position once: from then on Home is ready as soon as you open the app. Only your choice is saved, never where you are.
+
 Prefer not to share your position? Save some favorites, and Home shows their departures instead, journeys first.
 
 ### Mappa: where is the stop?
 
 Every stop is on the map: blue for Cotral, red for ATAC, orange for the metro. From afar, stops are grouped into numbered circles: tap one to zoom in.
 
-Tap a stop to see its next departures, save it with the star or give it a name. Your favorites stay visible at every zoom level, as yellow stars.
+Tap a stop to see where its buses go, open its next departures, save it with the star or give it a name. Your favorites stay visible at every zoom level, as yellow stars.
+
+The button at the bottom right centers the map on you: the light blue dot is where you are, and it follows you as you move.
 
 ### Cerca: how do I get there?
 
-Pick where you leave from and where you're going: you can type a town, a street or a name you saved. Once you've chosen the first stop, Bustard suggests the ones you can reach **without changing** first.
+Pick where you leave from and where you're going: you can type a town, a street or a name you saved. To start from where you are, pick one of the nearest stops: each shows how far it is and where its buses go, so you can tell the two sides of a road apart. Suggestions are grouped into nearby stops, favorites and all the others. Once you've chosen where you leave from, Bustard suggests the stops you can reach **without changing**, on the date and from the time you set. Type a name to find all the others too.
 
 Results show direct trips first, then the ones **with a change**, even between different networks: a Cotral bus to Anagnina, for example, then metro A. Tap one for step-by-step directions, with the time you have for each change.
 

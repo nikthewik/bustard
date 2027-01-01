@@ -1,6 +1,6 @@
 import { db } from './db'
 import { toGtfsDate } from './time'
-import type { Service, Stop, Trip } from './types'
+import type { RouteData, Service, Stop, Trip } from './types'
 
 /** Letture di base sugli orari, usate da tutte le ricerche */
 
@@ -38,6 +38,12 @@ export async function activeServices(date: Date): Promise<Set<string>> {
   return new Set(all.filter((s) => serviceRunsOn(s, date)).map((s) => s.id))
 }
 
+/** Orari delle linee e servizi da guardare per una data */
+export async function loadTimetable(routeIds: string[], date: Date) {
+  const [days, datas] = await Promise.all([serviceDays(date), db.route_data.bulkGet(routeIds)])
+  return { days, datas: datas.filter((d) => d !== undefined) }
+}
+
 /** Linee che passano da almeno una delle fermate */
 export async function routeIdsOf(stopIds: string[]): Promise<string[]> {
   const served = await db.stop_routes.bulkGet(stopIds)
@@ -56,6 +62,9 @@ export const indexById = <T extends { id: string }>(rows: (T | undefined)[]) =>
 /** Per ogni percorso, le posizioni in cui si può salire: tutte tranne il capolinea di arrivo */
 export const boardingPositions = (patterns: string[][], stops: { has(id: string): boolean }) =>
   patterns.map((p) => p.flatMap((id, i) => (i < p.length - 1 && stops.has(id) ? [i] : [])))
+
+/** Fermata in cui finisce la corsa */
+export const terminusId = (data: RouteData, trip: Trip) => data.patterns[trip.pattern].at(-1)!
 
 /** Secondi dalla mezzanotte, alla fermata numero `i` della corsa */
 export const arrivalAt = (trip: Trip, i: number) => trip.departures[i] - (trip.dwell?.[i] ?? 0)

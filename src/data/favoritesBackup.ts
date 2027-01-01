@@ -1,5 +1,6 @@
 import { db } from './db'
 import { favoriteId, MAX_NICKNAME } from './favorites'
+import { toInputDate } from './time'
 import type { Favorite } from './types'
 
 const APP = 'bustard'
@@ -26,8 +27,7 @@ export function backupFile(favorites: Favorite[], now = new Date()): File {
     exported_at: now.toISOString(),
     favorites: favorites.map(({ kind, ref, label, nickname, created_at }) => ({ kind, ref, label, nickname, created_at })),
   }
-  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-  return new File([JSON.stringify(content, null, 2)], `bustard-preferiti-${day}.json`, { type: 'application/json' })
+  return new File([JSON.stringify(content, null, 2)], `bustard-preferiti-${toInputDate(now)}.json`, { type: 'application/json' })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
