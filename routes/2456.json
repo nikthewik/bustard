@@ -1,0 +1,1 @@
+{"patterns":[["GZDEP","f12013"]],"route":"2456","trips":{"fields":["id","service","headsign","short_name","direction","pattern","shape","departures","dwell","motorways"],"rows":[["160575336","36310",null,null,0,0,"6868",[14400,16320],null,[]],["160575337","36310",null,null,0,0,"6868",[17700,19500],null,[]]]}}

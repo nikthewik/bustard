@@ -1,0 +1,1 @@
+{"patterns":[["f10599","f10598","f10500","f10501","f10502","f10503","f000086","f10504","f10505","f10506"]],"route":"2734","trips":{"fields":["id","service","headsign","short_name","direction","pattern","shape","departures","dwell","motorways"],"rows":[["160579369","36310",null,null,1,0,"7146",[37800,37898,37973,38298,38400,38430,38481,38533,38589,38700],null,[]]]}}
