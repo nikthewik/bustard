@@ -68,7 +68,7 @@ Prefer not to share your position? Save some favorites, and Home shows their dep
 
 ### Mappa: where is the stop?
 
-Every stop is on the map: blue for Cotral, red for ATAC, orange for the metro. From afar, stops are grouped into numbered circles: tap one to zoom in.
+Every stop is on the map: blue dots for Cotral, burgundy for ATAC, and squares with the letter and color of the line for the metro. From afar, metro stations stay visible while bus stops are grouped into numbered circles: tap one to zoom in.
 
 Tap a stop to see where its buses go, open its next departures, save it with the star or give it a name. Your favorites stay visible at every zoom level, as yellow stars.
 
@@ -100,7 +100,7 @@ All the departures from a stop, today or on any date covered by the timetable.
 
 Stops on the two sides of a road share the same name, and it's easy to wait on the wrong one. Bustard puts them side by side as *Questa fermata* and *Fermata opposta*, and tells you where each one goes.
 
-At metro stations you get the next trains in each direction. When another network stops within a short walk, the page links to it.
+At metro stations you get the next trains in each direction. When the official metro times for a date are not out yet, Bustard shows the usual ones for that weekday and says that they are estimated. When another network stops within a short walk, the page links to it.
 
 ### Preferiti: your stops, your names
 

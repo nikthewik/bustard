@@ -21,6 +21,8 @@ export interface MetaFile {
   /** file unico con tutti gli orari; manca nei dati di esempio */
   bundle?: { file: string; bytes: number }
   coverage?: { start: number; end: number }
+  /** linea → primo giorno con orari stimati; manca se sono tutti ufficiali */
+  estimated?: Record<string, number>
   counts?: Record<string, number>
 }
 

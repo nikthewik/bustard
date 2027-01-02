@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import type { Connection, Leg } from '../data/connections'
 import { distanceMeters, hasPosition } from '../data/geo'
 import { stationLabel, stopLabel, type Nicknames } from '../data/names'
-import { formatDistance, formatDuration, formatTime } from '../data/time'
+import { routeClass } from '../data/networks'
+import { changesText, formatDistance, formatDuration, formatTime } from '../data/time'
 import type { Stop } from '../data/types'
 import { tripUrl } from '../links'
 import { MotorwayBadge } from './MotorwayBadge'
@@ -33,7 +34,7 @@ export function ConnectionRow({ connection, nicknames, open, onToggle }: Props) 
                 Arrivo {formatTime(arrival)} <span className="aside">{formatDuration(arrival - departure)}</span>
               </>
             }
-            secondary={changes.length ? `${changes.length > 1 ? 'Cambi' : 'Cambio'}: ${changes.join('; ')}` : 'Senza cambi, con un tratto a piedi'}
+            secondary={changes.length ? `${changesText(changes.length)}: ${changes.join('; ')}` : 'Senza cambi, con un tratto a piedi'}
           >
             <span className="tags">
               {legs.map((leg, i) => (
@@ -64,13 +65,13 @@ export function ConnectionRow({ connection, nicknames, open, onToggle }: Props) 
 function Ride({ leg, nicknames }: { leg: Leg; nicknames: Nicknames }) {
   return (
     <li>
-      <Link to={tripUrl(leg.route?.id ?? '', leg.trip.id, leg.board.id, leg.alight.id)} className="ride">
+      <Link to={tripUrl(leg.route?.id ?? '', leg.trip.id, leg.board.id, leg.alight.id)} className={`ride ${routeClass(leg.route)}`}>
         <span className="tags">
           <RouteBadge route={leg.route} />
           <span>Direzione {leg.headsign}</span>
           <MotorwayBadge trip={leg.trip} />
         </span>
-        <span className="ride-stop">
+        <span className="ride-stop from">
           <time>{formatTime(leg.departure)}</time>
           <span>Sali a {stationLabel(leg.board, nicknames)}</span>
         </span>

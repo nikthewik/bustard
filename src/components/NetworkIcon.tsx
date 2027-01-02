@@ -1,9 +1,14 @@
-import { IoBus, IoSubway } from 'react-icons/io5'
-import { stopNetwork } from '../data/networks'
+import { IoBus } from 'react-icons/io5'
+import { metroLines, stopNetwork } from '../data/networks'
 import type { Stop } from '../data/types'
+import { MetroSign } from './MetroSign'
 
-/** Bollino con il colore della rete a cui appartiene la fermata */
+/** Il segno della rete a cui appartiene la fermata: tondo per i bus, la M con le sue linee per la metro */
 export function NetworkIcon({ stop }: { stop: Stop }) {
-  const network = stopNetwork(stop)
-  return <span className={`network-icon ${network}`}>{network === 'metro' ? <IoSubway /> : <IoBus />}</span>
+  if (stop.metro) return <MetroSign lines={metroLines(stop.metro)} />
+  return (
+    <span className={`network-icon ${stopNetwork(stop)}`} aria-hidden="true">
+      <IoBus />
+    </span>
+  )
 }

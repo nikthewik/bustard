@@ -1,17 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, type ReactNode } from 'react'
 import type { IconType } from 'react-icons'
-import { IoBusOutline, IoChevronDown, IoChevronUp, IoPersonOutline, IoTimeOutline } from 'react-icons/io5'
-import { MdOutlineAltRoute, MdTag } from 'react-icons/md'
+import { IoBusOutline, IoChevronDown, IoChevronUp, IoPersonOutline, IoSubwayOutline, IoTimeOutline } from 'react-icons/io5'
+import { MdOutlineAltRoute, MdTag, MdTram } from 'react-icons/md'
 import { Link, useParams } from 'react-router-dom'
+import { EstimateNote } from '../components/EstimateNote'
 import { MapLink } from '../components/MapLink'
 import { MotorwayBadge } from '../components/MotorwayBadge'
 import { PageHead } from '../components/PageHead'
 import { RouteBadge } from '../components/RouteBadge'
+import { useEstimates } from '../data/estimates'
 import { useNicknames } from '../data/favorites'
 import { hasPosition } from '../data/geo'
 import { headsignOf, motorwayInfo, routeName, stationLabel } from '../data/names'
-import { routeNetwork } from '../data/networks'
+import { isTram, routeClass, routeNetwork } from '../data/networks'
 import { tripStops } from '../data/queries'
 import { formatDuration, formatTime } from '../data/time'
 import { useUrlParams } from '../hooks/useUrlParams'
@@ -52,6 +54,7 @@ export default function TripPage() {
   const boarding = params.get('da')
   const alighting = params.get('a')
   const nicknames = useNicknames()
+  const isEstimated = useEstimates()
   const data = useLiveQuery(() => tripStops(routeId, tripId), [routeId, tripId])
 
   if (!data) return <p className="empty">Caricamento…</p>
@@ -92,7 +95,7 @@ export default function TripPage() {
             {formatDuration(travelTime)}
           </Detail>
         )}
-        <Detail icon={IoBusOutline} label="Durata corsa">
+        <Detail icon={route && routeNetwork(route) === 'metro' ? IoSubwayOutline : route && isTram(route) ? MdTram : IoBusOutline} label="Durata corsa">
           {formatDuration(last.arrival - first.departure)}
         </Detail>
         <Detail icon={IoTimeOutline} label="Orario corsa">
@@ -111,8 +114,10 @@ export default function TripPage() {
         )}
       </dl>
 
+      {isEstimated(route) && <EstimateNote />}
+
       <h3 className="list-title">{stops.length} fermate</h3>
-      <ol className="card timeline">
+      <ol className={`card timeline ${routeClass(route)}`}>
         {stops.map((s, i) => {
           const group = skipped.find((g) => i >= g.from && i <= g.to)
           const open = group && isOpen(group)

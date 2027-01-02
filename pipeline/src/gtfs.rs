@@ -4,7 +4,7 @@
 //! Files that are not valid UTF-8 are decoded as Windows-1252, which is what
 //! Italian operators most often use when they are not UTF-8.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};
 
 use anyhow::{bail, Context, Result};
@@ -99,6 +99,8 @@ pub struct Feed {
     /// shape_id -> points (lat, lon), sorted by sequence.
     pub shapes: HashMap<String, Vec<(f64, f64)>>,
     pub feed_info: FeedInfo,
+    /// route_id -> first day whose trips are estimated, not published (see rome.rs).
+    pub estimated: BTreeMap<String, u32>,
 }
 
 /// A parsed CSV table with header lookup.
@@ -503,6 +505,7 @@ pub fn load(bytes: &[u8], report: &mut Report) -> Result<Feed> {
         stop_times,
         shapes,
         feed_info,
+        estimated: BTreeMap::new(),
     })
 }
 

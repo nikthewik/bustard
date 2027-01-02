@@ -4,6 +4,7 @@ import { IoLocate, IoLocationSharp, IoSearch } from 'react-icons/io5'
 import { Link } from 'react-router-dom'
 import { CardDeck } from '../components/CardDeck'
 import { IconButton } from '../components/IconButton'
+import { JourneyCard } from '../components/JourneyCard'
 import { ListSection } from '../components/ListSection'
 import { NetworkFilter } from '../components/NetworkFilter'
 import { NextBusCard } from '../components/NextBusCard'
@@ -16,6 +17,7 @@ import { useNicknames } from '../data/favorites'
 import { directionName, stopLabel } from '../data/names'
 import { NETWORK_NAMES, type Network } from '../data/networks'
 import { favoriteTrips, nearbyTrips, type NextTrip } from '../data/nearby'
+import { savedConnections, type SavedConnection } from '../data/savedConnections'
 import { formatClock, formatDistance } from '../data/time'
 import { useNetworkFilter } from '../hooks/useNetworkFilter'
 import { useNow } from '../hooks/useNow'
@@ -46,6 +48,12 @@ const Direction = ({ label, children }: { label: string; children: ReactNode }) 
 
 const tripKey = (t: NextTrip) => `${t.trip.id}-${t.departure}`
 
+/** Una corsa sola, o un percorso con più mezzi per una tratta salvata */
+type Card = NextTrip | SavedConnection
+const isConnection = (card: Card): card is SavedConnection => 'connection' in card
+const cardKey = (card: Card) => (isConnection(card) ? `${card.ref}@${card.connection.id}` : tripKey(card))
+const MAX_CARDS = 5
+
 /** Card lasciata davanti, per ritrovarla tornando in Home */
 let savedCard: string | undefined
 
@@ -58,6 +66,7 @@ interface HomeTrips extends Awaited<ReturnType<typeof nearbyTrips>> {
 
 /** Ultime corse trovate: tornando in Home entro un minuto si rivedono subito, mentre si aggiornano */
 let savedTrips: HomeTrips | undefined
+let lastConnections: { key: string; at: number; found: SavedConnection[] } | undefined
 const SAVED_FOR = 60_000
 
 export default function HomePage({ syncing }: { syncing: boolean }) {
@@ -75,12 +84,26 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
     return savedTrips
   }, [position?.lat, position?.lon, minute, network], savedTrips && savedTrips.network === network && now - savedTrips.at < SAVED_FOR ? savedTrips : undefined)
 
+  // A parte, perché ci mettono di più: le altre card non devono aspettarli, e basta rifarli ogni cinque minuti
+  const slot = Math.floor(minute / 5)
+  const connectionsKey = [position?.lat, position?.lon, network].join()
+  const connections = useLiveQuery(async () => {
+    const at = Date.now()
+    lastConnections = { key: connectionsKey, at, found: await savedConnections(at, position, network) }
+    return lastConnections
+  }, [connectionsKey, slot], lastConnections && now - lastConnections.at < SAVED_FOR ? lastConnections : undefined)
+
   // Finché si cerca la posizione non mostriamo le preferite, che sparirebbero subito dopo
   const waiting = status === 'checking' || status === 'locating'
   const ready = trips && !waiting && trips.near === !!position
-  const notGone = (t: NextTrip) => t.departure >= now - 30_000
-  const cards = ready ? trips.cards.filter(notGone) : []
-  const later = ready ? trips.later.filter(notGone) : []
+  const notGone = (t: { departure: number }) => t.departure >= now - 30_000
+  const direct = ready ? trips.cards.filter(notGone) : []
+  const withChanges = ready && connections?.key === connectionsKey ? connections.found.filter(notGone) : []
+  // Dopo la prima, che resta davanti anche quando questi arrivano
+  const all: Card[] = [...direct.slice(0, 1), ...withChanges, ...direct.slice(1)]
+  const cards = all.slice(0, MAX_CARDS)
+  const extra = all.slice(MAX_CARDS).flatMap((card) => (isConnection(card) ? [] : card))
+  const later = ready ? [...extra, ...trips.later.filter(notGone)].slice(0, MAX_CARDS) : []
   const next = cards.length > 0
   const [currentCard, setCurrentCard] = useState(savedCard)
   const showCard = (key: string | undefined) => {
@@ -88,9 +111,11 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
     setCurrentCard(key)
   }
   // Come in CardDeck: se la card scelta non c'è più, davanti torna la prima
-  const front = cards.find((t) => tripKey(t) === currentCard) ?? cards[0]
+  const front = cards.find((c) => cardKey(c) === currentCard) ?? cards[0]
   // La prima card viene dalla posizione anche quando parte da una fermata preferita
-  const fromFavorites = !position || (front?.favorite && (front !== cards[0] || !!front.alight))
+  const fromFavorites =
+    !position || (front && (isConnection(front) || (front.favorite && (front !== cards[0] || !!front.alight))))
+  const destination = front && (isConnection(front) ? front.to : front.destination)
   const help = LOCATION_HELP[status]
   // Senza un consenso già dato, dopo il controllo del permesso arriva la richiesta: le card non servono
   const undecided = status === 'checking' && !hasConsent()
@@ -101,9 +126,9 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
     <section className="page">
       <PageHead
         title={
-          front?.destination ? (
+          front && destination ? (
             <Direction label={`${fromFavorites ? 'Dai tuoi preferiti' : 'Dalla tua posizione'}, direzione:`}>
-              {directionName(front.destination, front.stop)}
+              {directionName(destination, isConnection(front) ? front.from : front.stop)}
             </Direction>
           ) : placeholder ? (
             <Direction label={progress}>
@@ -126,8 +151,14 @@ export default function HomePage({ syncing }: { syncing: boolean }) {
       {placeholder && <NextBusPlaceholder />}
 
       {next && (
-        <CardDeck items={cards} itemKey={tripKey} current={currentCard} onChange={showCard}>
-          {(t) => <NextBusCard next={t} now={now} nicknames={nicknames} />}
+        <CardDeck items={cards} itemKey={cardKey} current={currentCard} onChange={showCard}>
+          {(card) =>
+            isConnection(card) ? (
+              <JourneyCard journey={card} now={now} nicknames={nicknames} />
+            ) : (
+              <NextBusCard next={card} now={now} nicknames={nicknames} />
+            )
+          }
         </CardDeck>
       )}
 

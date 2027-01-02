@@ -3,23 +3,25 @@
  * Un solo materiale, il vetro, in tre forme:
  * - sfocato (--glass) per ciò che galleggia sopra i contenuti;
  * - traslucido (--surface) per card, elenchi e comandi della pagina, senza sfocatura che rallenterebbe lo scorrimento;
- * - colorato (con --shine) per pulsanti pieni, card del prossimo bus ed etichette.
+ * - colorato (con --shine) per pulsanti pieni ed etichette; le card della Home sono vetro pieno con un velo della rete.
  * I comandi dentro una superficie non hanno un vetro proprio: usano --fill.
  */
 :root {
-  --cotral: #14499a;
-  --cap-top: #18509f;
-  --cap-bottom: #0f3a82;
+  /*
+   * Un colore solo per rete, uguale nei due temi e dappertutto: etichette, simboli, mappa, velo delle card e filtri.
+   * Le linee della metro hanno i colori ufficiali, scuriti quanto basta per leggerci sopra il bianco.
+   * ATAC tende al vinaccia per non confondersi con il rosso della M. Le fermate su canvas li ripetono in markers.ts
+   */
+  --cotral: #1b57b5;
+  --atac: #98205a;
+  --metro: #d51c29;
+  --metro-a: #b8440b;
+  --metro-b: #0869ad;
+  --metro-c: #00774c;
   --signal: #ffc928;
   --on-signal: #0a1f3d;
-  /* Blu e verde delle etichette e delle scelte attive: al buio più chiari, o si perdono nel blu delle superfici */
-  --chip: linear-gradient(var(--cap-top), var(--cap-bottom));
+  /* Verde dell'autostrada: al buio più chiaro, o si perde nel blu delle superfici */
   --road: linear-gradient(#007a40, #006534);
-  /* Reti di Roma. Metro: i colori ufficiali, scuriti quanto basta per leggerci sopra il bianco */
-  --atac: linear-gradient(#a8263e, #8a1b30);
-  --metro-a: linear-gradient(#c64a0d, #b03f08);
-  --metro-b: linear-gradient(#0a73b8, #0564a3);
-  --metro-c: linear-gradient(#008053, #006f48);
   --switch-on: #1f6fd6;
   --switch-off: #7d8ca1;
   --tint: #0b57b7;
@@ -41,11 +43,18 @@
   --muted: #46566c;
   --separator: rgb(10 42 77 / 0.16);
   --rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.95);
-  /* Riflesso delle superfici colorate: pulsanti pieni, card blu, etichette */
+  /* Riflesso delle superfici colorate: pulsanti pieni, etichette */
   --shine: inset 0 0 0 0.5px rgb(255 255 255 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.4);
   --lift: 0 6px 20px rgb(15 58 130 / 0.1);
   --float: 0 8px 28px rgb(10 42 77 / 0.22);
   --blur: blur(20px) saturate(1.7);
+  /* Card della Home: quanto colore ha il velo in alto, e la tinta che stacca quelle dietro */
+  --veil-amount: 24%;
+  --veil-base: var(--solid);
+  /* Scelta attiva nei filtri: quanto colore ha lo sfondo, e con che cosa si scurisce o schiarisce la scritta */
+  --pick-amount: 30%;
+  --pick-ink: #000 35%;
+  --behind-tint: #7fa8de;
   /* --star è per le scritte, che devono leggersi; le icone usano --signal con un bordo ambra */
   --star: #8a5b00;
   --star-edge: #b87a00;
@@ -56,6 +65,8 @@
   --error-bg: #fddedb;
   --tab-h: 60px;
   --tab-gap: max(12px, calc(env(safe-area-inset-bottom) - 10px));
+  /* Barra delle tab e filtro della mappa che si aprono e si chiudono */
+  --fold: 380ms cubic-bezier(0.3, 1.15, 0.4, 1);
   --bottom: calc(var(--tab-h) + var(--tab-gap) + 8px);
   /* Spaziature: tra i blocchi, dentro le superfici e tra gli elementi vicini. Usare queste, non valori a caso */
   --gap: 1rem;
@@ -85,9 +96,7 @@
     --bar: #081a34;
     --bg: linear-gradient(var(--bar) 14%, #0c2443 32%, #0e294c 50%, #0c2443 68%, var(--bar) 88%);
     --surface: rgb(150 195 255 / 0.12);
-    --chip: linear-gradient(#2f74d0, #2059b3);
     --road: linear-gradient(#00834a, #006f40);
-    --atac: linear-gradient(#c03a53, #a82c44);
     --switch-on: #2f74d0;
     --switch-off: #5b6f8c;
     /* Più pieni che nel tema chiaro: sotto può esserci la mappa, che resta chiara */
@@ -101,6 +110,12 @@
     --rim: inset 0 0 0 0.5px rgb(190 220 255 / 0.2), inset 0 1px 0 rgb(210 232 255 / 0.28);
     --lift: 0 6px 20px rgb(0 0 0 / 0.2);
     --float: 0 8px 28px rgb(0 0 0 / 0.5);
+    --veil-amount: 52%;
+    /* Con il blu delle card il bordeaux diventerebbe viola */
+    --veil-base: #0a1526;
+    --pick-amount: 62%;
+    --pick-ink: #fff 80%;
+    --behind-tint: #9cc3f5;
     --star: var(--signal);
     --star-edge: var(--signal);
     --danger: #ffa198;
@@ -122,6 +137,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 input { font: inherit; color: inherit; }
 svg { flex: none; }
 :where(a, button, input):focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+/*
+ * Il colore di una rete o di una linea, in un posto solo: la classe lo dà a etichette, card, tratti e mappa.
+ * --net è il colore della rete, --line lo stesso per tratti e scritte: al buio più chiaro, o non si vedrebbe.
+ */
+:root, .cotral { --net: var(--cotral); --line: var(--net); }
+.atac { --net: var(--atac); --line: var(--net); }
+.metro { --net: var(--metro); --line: var(--net); }
+.metro-a { --net: var(--metro-a); --line: var(--net); }
+.metro-b { --net: var(--metro-b); --line: var(--net); }
+.metro-c { --net: var(--metro-c); --line: var(--net); }
+@media (prefers-color-scheme: dark) {
+  :root, .cotral { --line: #7cb4ff; }
+  .atac { --line: #f291bd; }
+  .metro { --line: #ff8a8f; }
+  .metro-a { --line: #ff9a5c; }
+  .metro-b { --line: #35c4f0; }
+  .metro-c { --line: #43c793; }
+}
 
 /* Vetro sopra i contenuti */
 .tab-bar, .back, .map-buttons, .suggestions, .toast, dialog.alert, .leaflet-container .leaflet-popup-content-wrapper, .leaflet-tooltip.stop-name, .map.leaflet-container .leaflet-control-attribution {
@@ -161,8 +195,9 @@ html, body, .app-main { overscroll-behavior: none; }
   background: linear-gradient(var(--bar) 55%, transparent);
 }
 /* Lo stesso in basso, sotto la barra; sulla mappa no, perché arriva fino al bordo */
+.app:has(.tab-bar:not(.open)) { --fade: calc(var(--tab-gap) + 1.5rem); --map-bottom: var(--tab-gap); }
 .app:not(:has(.map-page))::after {
-  content: ''; position: fixed; inset: auto 0 0; z-index: 1099; height: calc(var(--bottom) + 0.5rem); pointer-events: none;
+  content: ''; position: fixed; inset: auto 0 0; z-index: 1099; height: var(--fade, calc(var(--bottom) + 0.5rem)); transition: height var(--fold); pointer-events: none;
   background: linear-gradient(transparent, var(--bar) 75%);
 }
 .app-title { display: flex; align-items: center; gap: var(--near); }
@@ -178,14 +213,17 @@ html, body, .app-main { overscroll-behavior: none; }
 .back svg { font-size: 1.35rem; }
 
 .tab-bar {
-  position: fixed; inset: auto var(--gap) var(--tab-gap); z-index: 1100; display: flex; gap: 2px;
-  max-width: 26rem; height: var(--tab-h); margin: 0 auto; padding: 4px; border-radius: var(--capsule);
+  /* A riposo solo la tab attuale; aperta cresce verso destra, e chiudendosi torna a sinistra */
+  position: fixed; left: max(var(--gap), calc(50% - 13rem)); bottom: var(--tab-gap); z-index: 1100; display: flex;
+  width: 5.5rem; height: var(--tab-h); padding: 4px; border-radius: var(--capsule); overflow: hidden; transition: width var(--fold);
   /* Ombra corta: Safari taglia la pagina subito sotto la barra */
   box-shadow: var(--rim), 0 2px 9px rgb(10 42 77 / 0.2);
 }
-.tab-bar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: var(--capsule); font-size: 0.7rem; font-weight: 600; color: var(--muted); text-decoration: none; transition: background 200ms; }
+.tab-bar.open { width: min(26rem, 100% - 2 * var(--gap)); }
+.tab-bar a { flex: 0 1 0; min-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: var(--capsule); font-size: 0.7rem; font-weight: 600; color: var(--muted); text-decoration: none; transition: flex-grow var(--fold), opacity 200ms; }
+.tab-bar a.current, .tab-bar.open a { flex-grow: 1; opacity: 1; }
 .tab-bar svg { font-size: 1.5rem; }
-.tab-bar a.active { background: color-mix(in srgb, var(--tint) 14%, transparent); color: var(--tint); }
+.tab-bar a.current { background: color-mix(in srgb, var(--tint) 14%, transparent); color: var(--tint); }
 .tab-bar a:focus-visible { outline-offset: -3px; }
 
 .status-bar { flex: none; display: flex; gap: var(--row); align-items: center; justify-content: space-between; width: calc(100% - 2 * var(--gap)); max-width: calc(640px - 2 * var(--gap)); margin: 0 auto; padding: 0.25rem 0 var(--near); font-size: 0.8rem; color: var(--muted); text-wrap: pretty; }
@@ -256,7 +294,7 @@ html, body, .app-main { overscroll-behavior: none; }
 .row { display: flex; align-items: center; gap: var(--row); min-height: 60px; padding: var(--row) var(--pad); color: inherit; text-decoration: none; }
 .list a:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
 li.row { gap: 0; padding: 0 0.25rem 0 0; }
-.row-link { flex: 1; min-width: 0; padding: var(--row) var(--near) var(--row) var(--pad); color: inherit; text-decoration: none; }
+.row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--row); padding: var(--row) var(--near) var(--row) var(--pad); color: inherit; text-decoration: none; }
 .two-lines { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
 .primary { font-weight: 600; overflow-wrap: anywhere; }
 .secondary, .side-note span, .suggestions-note, .alert p { font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
@@ -267,12 +305,15 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 
 /* Etichette: linea e, in verde come i cartelli, autostrada */
 .route-badge, .motorway-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: var(--capsule); color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; vertical-align: middle; box-shadow: var(--shine); }
-.route-badge { background: var(--chip); }
-.route-badge.atac, .network-icon.atac { background: var(--atac); }
-.route-badge.metro-a, .network-icon.metro { background: var(--metro-a); }
-.route-badge.metro-b { background: var(--metro-b); }
-.route-badge.metro-c { background: var(--metro-c); }
-.network-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--chip); color: #fff; font-size: 1rem; box-shadow: var(--shine); }
+.route-badge { background: var(--net); }
+/* La metro ha sempre la M rossa e la lettera della linea, in quadrati dagli angoli morbidi: i bus sono tondi */
+.metro-sign { --tile: 1.5rem; flex: none; display: inline-flex; gap: 3px; vertical-align: middle; }
+.metro-sign b { display: grid; place-items: center; min-width: var(--tile); height: var(--tile); padding: 0 0.2rem; border-radius: 30%; background: var(--net); color: #fff; font-size: calc(var(--tile) * 0.62); line-height: 1; font-weight: 800; box-shadow: var(--shine); }
+.page-head > .metro-sign { --tile: 2.1rem; margin-top: 0.15rem; }
+.network-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--net); color: #fff; font-size: 1rem; box-shadow: var(--shine); }
+/* Accanto al nome di una stazione la M è grande come il tondo dei bus */
+:is(.row, .row-link, .stop-popup-head, .suggestions button) > .metro-sign { --tile: 30px; }
+@media (max-width: 360px) { li .row-link > .metro-sign { --tile: 24px; } }
 .motorway-badge { background: var(--road); }
 
 .details > div { display: flex; justify-content: space-between; gap: var(--pad); padding: var(--row) 0; margin: 0 var(--pad); }
@@ -287,7 +328,7 @@ li.row { gap: 0; padding: 0 0.25rem 0 0; }
 .text-button { position: relative; flex: none; min-height: 36px; padding: 0 var(--row); border: 0; border-radius: var(--capsule); color: var(--tint); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
 /* Area da toccare alta quanto gli altri comandi */
 .text-button::after { content: ''; position: absolute; inset: -4px 0; }
-button.row-link { display: flex; align-items: center; gap: var(--row); border: 0; background: none; text-align: left; }
+button.row-link { border: 0; background: none; text-align: left; }
 .row-icon { font-size: 1.35rem; color: var(--muted); }
 li.row .icon-button { color: var(--muted); }
 li.row .icon-button.active { color: var(--signal); }
@@ -298,8 +339,11 @@ li.row .icon-button.active { color: var(--signal); }
 .segments label { position: relative; flex: 1; display: flex; cursor: pointer; }
 .segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segments span { flex: 1; display: grid; place-items: center; min-height: 40px; padding: 0.25rem var(--near); border-radius: var(--capsule); text-wrap: balance; font-size: 0.9rem; font-weight: 600; text-align: center; }
-.segments input:checked + span { background: var(--chip); color: #fff; box-shadow: var(--shine), 0 2px 8px rgb(10 42 77 / 0.25); }
+.segments input:checked + span { background: var(--net); color: #fff; box-shadow: var(--shine), 0 2px 8px rgb(10 42 77 / 0.25); }
 .segments input:focus-visible + span { outline: 3px solid var(--tint); outline-offset: 2px; }
+/* Filtro delle reti: una tinta trasparente, come nella barra delle tab. "Tutti" ha proprio quella di Home */
+.segments.networks input:checked + span { background: color-mix(in srgb, var(--net) var(--pick-amount), transparent); color: color-mix(in srgb, var(--net), var(--pick-ink)); box-shadow: none; }
+.segments.networks label:not([class]) input:checked + span { background: color-mix(in srgb, var(--tint) 14%, transparent); color: var(--tint); }
 .segments.sides label:last-child input:checked + span { background: linear-gradient(#ffe26a, var(--signal)); color: var(--on-signal); }
 /* Il pallino è quello della fermata nelle corse */
 .side-note { display: flex; align-items: center; gap: var(--row); min-height: 60px; padding: var(--row) 0.25rem var(--row) var(--pad); }
@@ -311,9 +355,12 @@ li.row .icon-button.active { color: var(--signal); }
 /* Metro: orari per direzione */
 .metro-direction { display: grid; gap: var(--row); padding: var(--pad); }
 .metro-direction h4 { display: flex; align-items: center; gap: var(--near); margin: 0; font-size: 1.05rem; line-height: 1.25; }
-.metro-lines { display: flex; gap: 0.25rem; }
 .metro-direction ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: var(--near); margin: 0; padding: 0; list-style: none; }
 .metro-direction li a { display: grid; place-items: center; min-height: var(--control); border-radius: var(--capsule); background: var(--fill); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; }
+
+/* Orari della metro non ufficiali */
+.estimate { display: flex; align-items: flex-start; gap: var(--near); font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
+.estimate svg { margin-top: 0.1rem; font-size: 1.1rem; color: var(--tint); }
 
 /* Percorsi con cambio */
 .primary .aside { margin-left: 0.35rem; font-weight: 400; }
@@ -325,7 +372,10 @@ li.row .icon-button.active { color: var(--signal); }
 .tags .chevron { margin: 0 -0.25rem; font-size: 0.85rem; }
 .steps { display: grid; gap: var(--near); margin: 0; padding: 0 var(--pad) var(--pad); list-style: none; }
 .ride { display: grid; gap: var(--near); padding: var(--row); border-radius: calc(var(--radius) - var(--near)); background: var(--fill); color: inherit; text-decoration: none; }
-.ride-stop { display: grid; grid-template-columns: 3rem 1fr; gap: var(--near); }
+/* Il tratto tra salita e discesa ha il colore del mezzo */
+.ride-stop { position: relative; display: grid; grid-template-columns: 2.75rem 1fr; column-gap: 1.9rem; }
+.ride-stop::after { content: ''; position: absolute; left: 3.3rem; top: 0.3rem; width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--line); background: var(--solid); }
+.ride-stop.from::before { content: ''; position: absolute; left: calc(3.3rem + 4.5px); top: 0.7rem; bottom: calc(-0.7rem - var(--near)); width: 3px; background: var(--line); }
 .ride-stop time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .walk { display: flex; align-items: center; gap: var(--near); padding: 0 var(--row); font-size: 0.875rem; color: var(--muted); }
 .walk svg { font-size: 1.2rem; }
@@ -384,54 +434,66 @@ li.row .icon-button.active { color: var(--signal); }
 .deck-nav { display: flex; align-items: center; justify-content: center; gap: var(--near); margin-top: 0.25rem; }
 .deck-nav .icon-button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
 .deck-dots { display: flex; gap: 0.45rem; }
-.deck-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.4; transition: opacity 200ms; }
-.deck-dots i.active { background: var(--tint); opacity: 1; }
+/* Solo colori, niente opacità animata: su iOS il pallino lasciato poteva restare acceso */
+.deck-dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.deck-dots i.active { background: var(--tint); }
 
-/* Prossimo bus: il cartello della fermata */
-.next-bus { --separator: rgb(255 255 255 / 0.35); flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; isolation: isolate; border-radius: var(--radius); background: linear-gradient(var(--cap-top), var(--cap-bottom)); color: #fff; box-shadow: var(--shine), 0 8px 24px rgb(15 58 130 / 0.3); }
-/* Riflesso in alto e, sulle card dietro, velo che le schiarisce */
-.next-bus::before { content: ''; position: absolute; inset: 1px 1px auto; height: 5rem; z-index: -1; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; background: linear-gradient(rgb(255 255 255 / 0.1), transparent); }
-.next-bus::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #9cc9f7; opacity: calc(var(--depth, 0) * 0.28); transition: opacity 300ms; }
+/* Prossimo bus: vetro pieno, perché nella pila sotto ci sono altre card, con in alto un velo del colore della rete. */
+.next-bus { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; isolation: isolate; border-radius: var(--radius); background: linear-gradient(color-mix(in srgb, var(--net) var(--veil-amount), var(--veil-base)), var(--solid) 62%); box-shadow: var(--rim), var(--lift); }
+/* Sulle card dietro, una tinta che le stacca da quella davanti */
+.next-bus::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--behind-tint); opacity: calc(var(--depth, 0) * 0.28); transition: opacity 300ms; }
 .previous + .front .next-bus::after { opacity: calc(var(--back) * 0.28); }
-.next-bus a:focus-visible { outline-color: var(--signal); outline-offset: -4px; border-radius: var(--radius); }
-.next-bus-main { flex: 1; display: block; padding: var(--pad) var(--pad) var(--near); color: inherit; text-decoration: none; }
+.next-bus a:focus-visible { outline-offset: -4px; border-radius: var(--radius); }
+.next-bus-main { flex: 1; display: flex; flex-direction: column; padding: var(--pad) var(--pad) var(--near); color: inherit; text-decoration: none; }
 .next-bus-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--row); }
 .countdown { font-size: 2.15rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .departs { margin-top: 0.3rem; font-size: 1.05rem; }
 .departs time { font-weight: 700; }
 .next-bus-main .route-badge { padding: 0.3rem 0.7rem; font-size: 1rem; }
-/* Le etichette blu si perderebbero sulla card dello stesso colore */
-.next-bus-main .route-badge:is(.cotral, .metro-b) { background: #fff; color: var(--cotral); box-shadow: none; }
+.next-bus:not(.journey) .metro-sign { --tile: 2rem; }
 
-.route-line { --rail: 3.9rem; position: relative; margin: var(--pad) 0 0; padding: 0; list-style: none; }
-.route-line li { position: relative; display: grid; grid-template-columns: 2.9rem 1fr; gap: 2rem; padding-bottom: 0.95rem; color: #d9e9fb; }
+/* Più mezzi: il colore sta sui singoli mezzi */
+/* Senza rete (più mezzi, segnaposto) niente velo */
+.next-bus.journey, .placeholder .next-bus { background: var(--solid); }
+.journey .next-bus-main .route-badge { padding: 0.15rem 0.55rem; font-size: 0.9rem; }
+.vehicles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: var(--row); color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.vehicles .chevron { font-size: 0.85rem; }
+
+/* Nella pila le card sono alte uguali: il tratto si allunga fino a riempire la sua */
+.route-line { --rail: 3.9rem; flex: 1; display: flex; flex-direction: column; position: relative; margin: var(--pad) 0 0; padding: 0; list-style: none; }
+.route-line li:not(:last-child) { flex: 1; }
+.route-line li { position: relative; display: grid; align-content: start; grid-template-columns: 2.9rem 1fr; gap: 2rem; padding-bottom: 0.95rem; color: var(--muted); }
 .route-line time { font-variant-numeric: tabular-nums; }
-.route-line li::before { content: ''; position: absolute; left: calc(var(--rail) - 1.5px); top: 0.7rem; bottom: -0.7rem; width: 3px; background: #8dbcf0; }
+.route-line li::before { content: ''; position: absolute; left: calc(var(--rail) - 1.5px); top: 0.7rem; bottom: -0.7rem; width: 3px; background: var(--line); }
 .route-line li:last-child { padding-bottom: 0.4rem; }
 .route-line li:last-child::before { content: none; }
-.route-line li::after { content: ''; position: absolute; left: calc(var(--rail) - 6px); top: 0.3rem; width: 12px; height: 12px; border-radius: 50%; border: 3px solid #d9e9fb; background: var(--cotral); }
-.route-line .here { color: #fff; }
+.route-line li::after { content: ''; position: absolute; left: calc(var(--rail) - 6px); top: 0.3rem; width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--line); background: var(--solid); }
+.route-line .here { color: inherit; }
 .route-line .here time { font-weight: 700; }
-.route-line .here::after { left: calc(var(--rail) - 9px); top: 0.12rem; width: 18px; height: 18px; border: 0; background: var(--signal); }
-.route-line .here small { color: var(--signal); }
+.route-line .here::after { left: calc(var(--rail) - 9px); top: 0.12rem; width: 18px; height: 18px; border: 2px solid var(--star-edge); background: var(--signal); }
+.route-line .here small { color: var(--star); }
 .route-line strong { display: block; font-size: 1.1rem; line-height: 1.25; }
-.route-line small { display: block; color: #b5d6f8; font-size: 0.875rem; font-weight: 600; }
+.route-line small { display: block; color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.journey .route-line li:last-child::after { border-color: var(--text); }
+.journey .route-line .change, .journey .route-line li:last-child { color: var(--text); }
+.toward { display: block; font-size: 0.875rem; color: var(--muted); }
 
 .facts { display: grid; gap: var(--near); margin: 0; padding: var(--row) var(--pad); list-style: none; border-top: 0.5px solid var(--separator); }
 .facts li { display: flex; align-items: center; gap: var(--near); font-variant-numeric: tabular-nums; }
-.facts svg, .hash { width: 1.3rem; height: 1.3rem; flex: none; color: #b5d6f8; }
+.facts svg, .hash { width: 1.3rem; height: 1.3rem; flex: none; color: var(--muted); }
 .hash { display: grid; place-items: center; font-weight: 700; }
 .next-bus-actions { display: flex; border-top: 0.5px solid var(--separator); }
-.next-bus-actions > * { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--near); min-height: 52px; color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.next-bus-actions > * { flex: 1 1 auto; padding: 0 var(--near); display: flex; align-items: center; justify-content: center; gap: var(--near); min-height: 52px; color: var(--tint); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .next-bus-actions a + a { border-left: 0.5px solid var(--separator); }
 .next-bus-actions svg { font-size: 1.2rem; }
+@media (max-width: 360px) { .countdown { font-size: 1.75rem; } .next-bus-actions > * { padding: 0 0.25rem; gap: 0.3rem; font-size: 0.9rem; } }
 
 /* I collegamenti restano nel colore del testo */
 .credits a { color: inherit; }
 /* Segnaposto delle card mentre si cercano le corse: barre al posto dei testi, pallini senza significato */
 .ghost { display: inline-block; line-height: 1; white-space: nowrap; border-radius: 0.35em; background: var(--fill); color: transparent; user-select: none; -webkit-user-select: none; }
-.next-bus .ghost { background: rgb(255 255 255 / 0.22); }
-.placeholder .route-line li::after, .placeholder .route-line .here::after { border-color: transparent; background: #8dbcf0; }
+.placeholder .route-line li { --line: var(--separator); }
+.placeholder .route-line li::after, .placeholder .route-line .here::after { border-color: transparent; background: var(--line); }
 /* L'altezza più comune delle card vere, con i nomi lunghi su due righe */
 .placeholder .deck-card { min-height: 27.5rem; }
 .placeholder .facts li { min-height: 1.5em; }
@@ -441,7 +503,7 @@ li.row .icon-button.active { color: var(--signal); }
 }
 @keyframes ghost { to { opacity: 0.45; } }
 @media (forced-colors: active) {
-  .ghost, .next-bus .ghost { forced-color-adjust: none; background: GrayText; }
+  .ghost { forced-color-adjust: none; background: GrayText; }
 }
 
 .credits { margin-top: var(--near); display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); text-align: center; text-wrap: balance; }
@@ -455,21 +517,21 @@ li.row .icon-button.active { color: var(--signal); }
 .timeline a { padding: var(--row) 0; color: inherit; text-decoration: none; }
 .timeline .icon-button { padding: 0; margin-left: -1.5rem; color: var(--tint); }
 .timeline small { display: block; color: var(--star); font-weight: 600; }
-.timeline li::before { content: ''; position: absolute; left: calc(var(--rail) - 1rem - 1.5px); top: 0; bottom: 0; width: 3px; background: var(--tint); }
+.timeline li::before { content: ''; position: absolute; left: calc(var(--rail) - 1rem - 1.5px); top: 0; bottom: 0; width: 3px; background: var(--line); }
 .timeline li:first-child::before { top: var(--mid); }
 .timeline li:last-child::before { bottom: calc(100% - var(--mid)); }
-.timeline li::after { content: ''; position: absolute; left: calc(var(--rail) - 1rem - 6px); top: calc(var(--mid) - 6px); width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--tint); background: var(--solid); }
+.timeline li::after { content: ''; position: absolute; left: calc(var(--rail) - 1rem - 6px); top: calc(var(--mid) - 6px); width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--line); background: var(--solid); }
 .timeline :is(.here, .alight) { font-weight: 700; }
 .timeline :is(.here, .alight)::after { left: calc(var(--rail) - 1rem - 9px); top: calc(var(--mid) - 9px); width: 18px; height: 18px; }
 .timeline .here::after { border-color: var(--solid); background: var(--signal); }
-.timeline .alight::after { background: var(--tint); }
-.timeline .alight small { color: var(--tint); }
+.timeline .alight::after { background: var(--line); }
+.timeline .alight small { color: var(--line); }
 /* Fuori dal tratto da percorrere */
 .timeline :is(.before, .after) { color: var(--muted); }
 .timeline :is(.before, .after)::before { background: var(--separator); }
-/* Il tratto blu va da pallino a pallino: comincia dove si sale e finisce dove si scende */
-.timeline .before + .here::before { background: linear-gradient(var(--separator) var(--mid), var(--tint) var(--mid)); }
-.timeline .alight::before { background: linear-gradient(var(--tint) var(--mid), var(--separator) var(--mid)); }
+/* Il tratto colorato va da pallino a pallino: comincia dove si sale e finisce dove si scende */
+.timeline .before + .here::before { background: linear-gradient(var(--separator) var(--mid), var(--line) var(--mid)); }
+.timeline .alight::before { background: linear-gradient(var(--line) var(--mid), var(--separator) var(--mid)); }
 .timeline :is(.before, .after)::after { border-color: var(--muted); }
 /* Riga che mostra le fermate lontane da salita e discesa: nessun pallino, e tratto punteggiato finché sono nascoste */
 .timeline .skipped:has([aria-expanded='false'])::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 8px); }
@@ -479,7 +541,8 @@ li.row .icon-button.active { color: var(--signal); }
 /* Mappa */
 /* La mappa arriva in fondo, sotto la barra */
 .app-main:has(.map-page)::after { content: none; }
-.map .leaflet-bottom { bottom: var(--bottom); }
+/* A barra chiusa i comandi della mappa scendono al suo fianco */
+.map .leaflet-bottom { bottom: var(--map-bottom, var(--bottom)); transition: bottom var(--fold); }
 .map-page { flex: 1; min-height: 0; position: relative; }
 .map { height: 100%; width: 100%; z-index: 0; }
 /* Due classi: gli stili di Leaflet arrivano dopo i nostri e imporrebbero il loro carattere */
@@ -487,9 +550,9 @@ li.row .icon-button.active { color: var(--signal); }
 /* Due classi: Leaflet imposta display: block sulle sue icone */
 .leaflet-marker-icon:is(.stop-group, .stop-favorite, .stop-opened, .user-position) { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; }
 .leaflet-marker-icon:is(.stop-opened, .user-position) { border-width: 3px; }
-.leaflet-marker-icon.stop-group { background: var(--cotral); color: #fff; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
+.leaflet-marker-icon.stop-group { background: var(--net); color: #fff; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
 .leaflet-marker-icon.stop-favorite { background: var(--signal); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }
-.stop-favorite svg { width: 18px; height: 18px; fill: var(--cap-bottom); }
+.stop-favorite svg { width: 18px; height: 18px; fill: var(--cotral); }
 .leaflet-tooltip.stop-name { padding: 0.25rem 0.6rem; border: 0; border-radius: var(--capsule); color: var(--text); font-size: 0.85rem; font-weight: 700; }
 .leaflet-tooltip.stop-name::before { content: none; }
 .map-buttons { position: absolute; z-index: 500; display: grid; overflow: hidden; border-radius: var(--capsule); }
@@ -499,10 +562,14 @@ li.row .icon-button.active { color: var(--signal); }
 .map-buttons button:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
 .map-buttons button:focus-visible { outline-offset: -4px; border-radius: 24px; }
 .map-zoom { left: var(--gap); top: var(--near); }
-/* Accanto ai pulsanti dello zoom */
-.map-filter { position: absolute; z-index: 500; left: calc(var(--gap) + 48px + var(--near)); right: var(--gap); top: var(--near); max-width: 24rem; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim), var(--float); }
-.map-filter span { padding: 0.25rem; font-size: 0.85rem; }
-.map-locate { right: var(--gap); bottom: calc(var(--bottom) + 2.25rem); }
+/* A riposo solo la scelta attuale; aperto arriva fino ai pulsanti dello zoom, e chiudendosi torna a destra */
+.map-filter { position: absolute; z-index: 500; right: var(--gap); top: var(--near); width: 5.25rem; transition: width var(--fold); }
+.map-filter.open { width: min(24rem, 100% - 2 * var(--gap) - 48px - var(--near)); }
+.map-filter .segments { min-width: 0; overflow: hidden; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim), var(--float); }
+.map-filter label { flex: 0 1 0; min-width: 0; overflow: hidden; border-radius: var(--capsule); white-space: nowrap; opacity: 0; transition: flex-grow var(--fold), opacity 200ms; }
+.map-filter label:has(:checked), .map-filter.open label { flex-grow: 1; opacity: 1; }
+.map-filter .segments span { padding: 0.25rem; font-size: 0.85rem; }
+.map-locate { right: var(--gap); bottom: calc(var(--map-bottom, var(--bottom)) + 2.25rem); transition: bottom var(--fold); }
 .map.leaflet-container .leaflet-control-attribution { margin: 0 var(--gap) var(--near) 0; padding: 0.1rem 0.6rem; border-radius: var(--capsule); color: var(--text); font-size: 0.7rem; white-space: nowrap; }
 .map .leaflet-control-attribution a { color: var(--tint); }
 .leaflet-container .leaflet-popup-tip { background: var(--solid); }
@@ -522,7 +589,13 @@ li.row .icon-button.active { color: var(--signal); }
 .map .leaflet-overlay-pane { transition: opacity 180ms ease-out; }
 .map.flying .leaflet-overlay-pane { opacity: 0; transition-duration: 60ms; }
 .leaflet-marker-icon.user-position { background: var(--user); box-shadow: 0 0 0 10px rgb(10 132 255 / 0.25), 0 1px 5px rgb(0 0 0 / 0.5); }
-.leaflet-marker-icon.stop-opened { background: var(--cotral); box-shadow: 0 0 0 3px var(--signal), 0 2px 6px rgb(0 0 0 / 0.4); }
+.leaflet-marker-icon.stop-opened { background: var(--net); box-shadow: 0 0 0 3px var(--signal), 0 2px 6px rgb(0 0 0 / 0.4); }
+
+/* Stazioni della metro: quadrate e piene, per distinguersi dai pallini dei bus */
+.leaflet-marker-icon.metro-stop { display: flex; overflow: hidden; border-radius: 7px; box-shadow: 0 0 0 2px #fff, 0 2px 7px rgb(0 0 0 / 0.45); }
+.metro-stop b { flex: 1; display: grid; place-items: center; background: var(--net); color: #fff; font: 800 15px/1 system-ui, sans-serif; }
+.leaflet-marker-icon.metro-stop.small { border-radius: 3px; box-shadow: 0 0 0 1px #fff, 0 1px 3px rgb(0 0 0 / 0.4); }
+.leaflet-marker-icon.metro-stop.opened { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--signal), 0 2px 7px rgb(0 0 0 / 0.45); }
 
 /* Finestra di dialogo */
 dialog.alert { width: min(20rem, calc(100vw - 3rem)); margin-top: 18vh; padding: 0; border: 0; border-radius: var(--radius); color: var(--text); text-align: center; overscroll-behavior: contain; }

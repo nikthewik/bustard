@@ -101,6 +101,9 @@ past 86400 for trips after midnight, as in GTFS.
 }
 ```
 
+Rome may also have `"estimated": { "rm:MEA": 20270101 }`: for each metro line, the first day with
+estimated times (see [Estimated metro times](#estimated-metro-times)). Without it, all times are official.
+
 `data_version` is a hash of all the data files and of the bundle format: it changes only when one of them does.
 
 ### `bundle.ndjson.gz`
@@ -172,3 +175,20 @@ In `routes/<file>.json` trips have no id, and running times are shared:
 ```
 
 `departures[i]` is `start + profiles[profile][i]`.
+
+### Estimated metro times
+
+The feed has the metro timetable one month at a time, and the new month can be late: on 2 January
+2027 it had buses until 3 February but metro A and B only until 31 December. The missing days, up to
+the last day of the feed, are filled from the past ones still in it (`estimate_metro` in `src/rome.rs`):
+
+- working days, Saturdays and Sundays take the most common timetable of the same weekday, not the
+  latest, which is reduced at the end of December;
+- public holidays take the timetable of the last ordinary holiday, or else of a Sunday;
+- 24, 25, 26 and 31 December, 1 January and 1 May have a timetable of their own and are never copied
+  if there is anything else.
+
+Lines are treated one by one and buses are never estimated. Official times replace the estimates as
+soon as the feed has them. If the feed has no metro at all, the conversion fails, so the published
+files stay. The first estimated day of each line is in `meta.json` and in `estimated.json`, which is
+there only to be part of `data_version`.

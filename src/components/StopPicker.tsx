@@ -10,7 +10,6 @@ import { formatDistance, formatTime, fromInputDate, toInputDate } from '../data/
 import type { Stop } from '../data/types'
 import { locate, POSITION_PROBLEMS, type PositionStatus } from '../hooks/usePosition'
 import { useVisibleRoom } from '../hooks/useVisibleRoom'
-import { NetworkIcon } from './NetworkIcon'
 import { StopTitle } from './StopTitle'
 import { Suggestion, SuggestionGroup } from './Suggestions'
 import { TwoLines } from './TwoLines'
@@ -77,7 +76,6 @@ export function StopPicker({ label, value, onChange, from, location, awayFrom }:
         setOpen(false)
       }}
     >
-      <NetworkIcon stop={stop} />
       <StopTitle stop={stop} nickname={nicknames.get(stop.id)}>
         {detail && <span className="secondary">{detail}</span>}
       </StopTitle>

@@ -4,8 +4,14 @@
 //! - The platforms of a metro station become one stop, and the lines get their usual names.
 //! - The feed has a separate service for each day, so the same trip is repeated on every date.
 //!   Equal trips are merged and past days dropped, which makes the output several times smaller.
+//! - The metro timetable is published a month at a time, sometimes late. The missing days are
+//!   estimated from the usual timetable of the same weekday (see `estimate_metro`).
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
+
+use anyhow::{ensure, Result};
 
 use crate::date;
 use crate::gtfs::{CalendarDate, Feed, Stop, StopTime};
@@ -49,8 +55,17 @@ fn slug(name: &str) -> String {
 
 /// `today` is the first day that must stay complete: yesterday is kept too, for the trips
 /// that run after midnight.
-pub fn adapt(feed: &mut Feed, today: u32) {
-    merge_trips(feed, date::add_days(today, -1));
+pub fn adapt(feed: &mut Feed, today: u32) -> Result<()> {
+    let first = date::add_days(today, -1);
+    let dates = service_dates(feed);
+    let estimates = estimate_metro(feed, &dates, first);
+    for (route, days) in &estimates {
+        eprintln!("{route}: estimated from {} to {}", days[0].0, days[days.len() - 1].0);
+    }
+    merge_trips(feed, &dates, &estimates, first);
+    // Without the metro it is better to keep the files already published, which have it.
+    ensure!(feed.routes.iter().any(|r| r.route_type == METRO), "the feed has no metro trips");
+    feed.estimated = estimates.iter().map(|(route, days)| (format!("{ID_PREFIX}{route}"), days[0].0)).collect();
     merge_stations(feed);
 
     for s in &mut feed.stops {
@@ -76,14 +91,17 @@ pub fn adapt(feed: &mut Feed, today: u32) {
     for d in &mut feed.calendar_dates {
         d.service_id.insert_str(0, ID_PREFIX);
     }
+    Ok(())
 }
 
-/// The dates each service runs on, from `first` on.
-fn service_dates(feed: &Feed, first: u32) -> HashMap<&str, BTreeSet<u32>> {
-    let mut dates: HashMap<&str, BTreeSet<u32>> = HashMap::new();
+type ServiceDates = HashMap<String, BTreeSet<u32>>;
+
+/// The dates each service runs on.
+fn service_dates(feed: &Feed) -> ServiceDates {
+    let mut dates = ServiceDates::new();
     for c in &feed.calendars {
-        let set = dates.entry(&c.service_id).or_default();
-        let mut day = c.start.max(first);
+        let set = dates.entry(c.service_id.clone()).or_default();
+        let mut day = c.start;
         while day <= c.end {
             if c.days & (1 << date::weekday(day)) != 0 {
                 set.insert(day);
@@ -91,8 +109,8 @@ fn service_dates(feed: &Feed, first: u32) -> HashMap<&str, BTreeSet<u32>> {
             day = date::add_days(day, 1);
         }
     }
-    for d in feed.calendar_dates.iter().filter(|d| d.date >= first) {
-        let set = dates.entry(&d.service_id).or_default();
+    for d in &feed.calendar_dates {
+        let set = dates.entry(d.service_id.clone()).or_default();
         if d.exception == 1 {
             set.insert(d.date);
         } else {
@@ -102,16 +120,84 @@ fn service_dates(feed: &Feed, first: u32) -> HashMap<&str, BTreeSet<u32>> {
     dates
 }
 
+/// Public holidays on a fixed date, Rome's patron saint included. Easter Monday is not worth the
+/// calculation: it would matter only if the metro timetable were late at that time of the year.
+const HOLIDAYS: [u32; 12] = [101, 106, 425, 501, 602, 629, 815, 1004, 1101, 1208, 1225, 1226];
+
+fn is_holiday(ymd: u32) -> bool {
+    HOLIDAYS.contains(&(ymd % 10000))
+}
+
+/// Days with a timetable of their own, which says nothing about the others.
+fn is_special(ymd: u32) -> bool {
+    matches!(ymd % 10000, 1224..=1226 | 1231 | 101 | 501)
+}
+
+/// For each metro line whose timetable ends before the others, the missing days and, for each,
+/// the past day to copy.
+type Estimates = BTreeMap<String, Vec<(u32, u32)>>;
+
+/// A working day gets the most common timetable of that weekday, a holiday the one of the last
+/// holiday, or else of a Sunday. The most common is safer than the last one, which at the end of
+/// December is reduced.
+fn estimate_metro(feed: &Feed, dates: &ServiceDates, first: u32) -> Estimates {
+    let Some(&end) = dates.values().flatten().max() else {
+        return Estimates::new();
+    };
+    let metro: BTreeSet<&str> =
+        feed.routes.iter().filter(|r| r.route_type == METRO).map(|r| r.id.as_str()).collect();
+    // Line -> day -> the trips of that day, as sortable hashes.
+    let mut days: BTreeMap<&str, BTreeMap<u32, Vec<u64>>> = BTreeMap::new();
+    for (t, st) in feed.trips.iter().zip(&feed.stop_times).filter(|(t, _)| metro.contains(t.route_id.as_str())) {
+        let mut hash = DefaultHasher::new();
+        for s in st {
+            (s.stop, s.arr, s.dep).hash(&mut hash);
+        }
+        let hash = hash.finish();
+        for &day in dates.get(&t.service_id).into_iter().flatten() {
+            days.entry(&t.route_id).or_default().entry(day).or_default().push(hash);
+        }
+    }
+
+    let mut out = Estimates::new();
+    for (route, mut known) in days {
+        known.values_mut().for_each(|trips| trips.sort_unstable());
+        let usual = |weekday: u8| {
+            let same = || known.iter().filter(move |(&d, _)| date::weekday(d) == weekday && !is_holiday(d));
+            same()
+                .max_by_key(|(&day, trips)| (!is_special(day), same().filter(|(_, other)| other == trips).count(), day))
+                .map(|(&day, _)| day)
+        };
+        let last_holiday = known.keys().rev().copied().find(|&d| is_holiday(d) && !is_special(d));
+        let mut day = date::add_days(known.keys().last().copied().unwrap_or(end), 1).max(first);
+        let mut missing = Vec::new();
+        while day <= end {
+            let model = if is_holiday(day) { last_holiday.or_else(|| usual(6)) } else { usual(date::weekday(day)) };
+            missing.extend(model.map(|model| (day, model)));
+            day = date::add_days(day, 1);
+        }
+        if !missing.is_empty() {
+            out.insert(route.to_owned(), missing);
+        }
+    }
+    out
+}
+
 /// Keeps one copy of the trips that are equal except for the day, and rewrites the services
 /// as plain lists of dates.
-fn merge_trips(feed: &mut Feed, first: u32) {
+fn merge_trips(feed: &mut Feed, dates: &ServiceDates, estimates: &Estimates, first: u32) {
     type Key<'a> = (&'a str, &'a str, Option<u8>, Vec<(u32, Option<u32>, Option<u32>)>);
-    let dates = service_dates(feed, first);
     let mut merged: HashMap<Key, (usize, BTreeSet<u32>)> = HashMap::new();
     for (i, (t, st)) in feed.trips.iter().zip(&feed.stop_times).enumerate() {
-        let Some(days) = dates.get(t.service_id.as_str()).filter(|d| !d.is_empty()) else {
+        let Some(known) = dates.get(&t.service_id) else {
             continue;
         };
+        let estimated = estimates.get(&t.route_id).into_iter().flatten();
+        let estimated = estimated.filter(|(_, model)| known.contains(model)).map(|&(day, _)| day);
+        let days: BTreeSet<u32> = known.range(first..).copied().chain(estimated).collect();
+        if days.is_empty() {
+            continue;
+        }
         let times = st.iter().map(|s| (s.stop, s.arr, s.dep)).collect();
         let key = (t.route_id.as_str(), t.headsign.as_str(), t.direction, times);
         merged.entry(key).or_insert_with(|| (i, BTreeSet::new())).1.extend(days);
@@ -215,6 +301,13 @@ fn merge_stations(feed: &mut Feed) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn holidays() {
+        assert!(is_holiday(20270106) && !is_special(20270106));
+        assert!(is_special(20261231) && !is_holiday(20261231));
+        assert!(!is_holiday(20270107));
+    }
 
     #[test]
     fn metro_names() {

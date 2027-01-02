@@ -19,6 +19,11 @@ fn zip_fixture(dir: &Path) -> PathBuf {
 }
 
 fn zip_feed(dir: &Path, name: &str) -> PathBuf {
+    zip_feed_with(dir, name, &[])
+}
+
+/// The fixture feed with some rows added at the end of its files.
+fn zip_feed_with(dir: &Path, name: &str, extra: &[(&str, &str)]) -> PathBuf {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
     let path = dir.join("feed.zip");
     let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -28,6 +33,9 @@ fn zip_feed(dir: &Path, name: &str) -> PathBuf {
         zip.start_file(p.file_name().unwrap().to_str().unwrap(), zip::write::SimpleFileOptions::default())
             .unwrap();
         zip.write_all(&fs::read(&p).unwrap()).unwrap();
+        for (_, rows) in extra.iter().filter(|(file, _)| p.ends_with(file)) {
+            zip.write_all(format!("\n{rows}\n").as_bytes()).unwrap();
+        }
     }
     zip.finish().unwrap();
     path
@@ -187,4 +195,34 @@ fn converts_rome_feed() {
 
     let bus = read(out.join("routes/rm_551.json"));
     assert_eq!(bus["profiles"].as_array().unwrap().len(), 1, "running times are shared");
+}
+
+#[test]
+fn estimates_the_missing_metro_days() {
+    let dir = tmp("estimates");
+    // The metro ends on 29 December, a bus goes on until Sunday 10 January.
+    let zip = zip_feed_with(&dir, "rome", &[
+        ("calendar_dates.txt", "JAN,20270110,1"),
+        ("trips.txt", "551,JAN,B3,CINECITTA',0"),
+        ("stop_times.txt", "B3,10:00:00,10:00:00,70001,1\nB3,10:10:00,10:10:00,70002,2"),
+    ]);
+    let out = dir.join("out");
+    let res = run(&[
+        "--network", "rome", "--input", zip.to_str().unwrap(), "--out", out.to_str().unwrap(), "--today", "20261228",
+    ]);
+    assert!(res.status.success(), "{}", String::from_utf8_lossy(&res.stderr));
+
+    let meta = read(out.join("meta.json"));
+    assert_eq!(meta["estimated"]["rm:MEA"], 20270101, "no Wednesday or Thursday to copy before");
+    assert!(meta["estimated"]["rm:551"].is_null(), "buses are never estimated");
+
+    let services = read(out.join("services.json"));
+    let a = read(out.join("routes/rm_MEA.json"));
+    let days = |start: u64| {
+        let trip = a["trips"]["rows"].as_array().unwrap().iter().find(|t| t[5] == start).unwrap();
+        services["rows"].as_array().unwrap().iter().find(|s| s[0] == trip[0]).unwrap()[4].clone()
+    };
+    assert_eq!(days(18000), serde_json::json!([20270101, 20270103, 20270106, 20270110]), "Sundays and holidays");
+    assert_eq!(days(21600), serde_json::json!([20261228, 20261229, 20270104, 20270105]), "Mondays and Tuesdays");
+    assert_eq!(days(23400), serde_json::json!([20261228, 20270104]), "only on Mondays");
 }

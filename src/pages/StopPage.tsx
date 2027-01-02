@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { IoCalendarOutline, IoChevronForward, IoMapOutline, IoPencil } from 'react-icons/io5'
 import { MdHistory } from 'react-icons/md'
 import { Link, useParams } from 'react-router-dom'
+import { EstimateNote } from '../components/EstimateNote'
 import { DateField, Field } from '../components/Field'
 import { ListSection } from '../components/ListSection'
 import { LongList } from '../components/LongList'
 import { MapLink } from '../components/MapLink'
 import { MetroBoard } from '../components/MetroBoard'
+import { MetroSign } from '../components/MetroSign'
 import { NetworkIcon } from '../components/NetworkIcon'
 import { PageHead } from '../components/PageHead'
 import { RenameDialog } from '../components/RenameDialog'
@@ -16,11 +18,12 @@ import { TripRow } from '../components/TripRow'
 import { TwoLines } from '../components/TwoLines'
 import { db } from '../data/db'
 import { mostFrequent, towards } from '../data/directions'
+import { useEstimates } from '../data/estimates'
 import { useNicknames } from '../data/favorites'
 import { hasPosition } from '../data/geo'
 import { stopGroup } from '../data/groups'
 import { sideLabel, stopHeading, stopLabel } from '../data/names'
-import { NETWORK_NAMES, stopNetwork } from '../data/networks'
+import { metroLines, NETWORK_NAMES, stopNetwork } from '../data/networks'
 import { departuresFromStop, otherNetworksNear } from '../data/queries'
 import { formatDistance, formatTime, fromInputDate, secondsOfDay, toInputDate } from '../data/time'
 import { useUrlParams } from '../hooks/useUrlParams'
@@ -35,6 +38,7 @@ export default function StopPage() {
   const [otherSide, setOtherSide] = useState(params.has('opposta'))
   const [renaming, setRenaming] = useState(false)
   const nickname = useNicknames().get(stopId)
+  const isEstimated = useEstimates()
 
   const group = useLiveQuery(() => stopGroup(stopId), [stopId])
   const stop = useLiveQuery(() => db.stops.get(stopId), [stopId])
@@ -63,7 +67,18 @@ export default function StopPage() {
 
   return (
     <section className="page">
-      <PageHead title={title} subtitle={detail}>
+      <PageHead
+        title={title}
+        subtitle={
+          stop.metro ? (
+            <>
+              <MetroSign lines={metroLines(stop.metro)} /> {nickname && stop.name}
+            </>
+          ) : (
+            detail
+          )
+        }
+      >
         <StopFavoriteButton stop={stop} onRename={() => setRenaming(true)} />
       </PageHead>
 
@@ -155,6 +170,7 @@ export default function StopPage() {
       {shown?.length === 0 && (
         <p className="empty">{isToday && !showAll ? 'Per oggi non ci sono altre partenze.' : 'Nessuna partenza in questa data.'}</p>
       )}
+      {shown?.some((d) => isEstimated(d.route, fromInputDate(date))) && <EstimateNote />}
       {stop.metro && shown && <MetroBoard departures={shown} />}
       {!stop.metro && shown && (
         <LongList items={shown} step={50}>

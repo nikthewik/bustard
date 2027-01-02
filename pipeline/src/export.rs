@@ -404,9 +404,13 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
 
     let fi = &feed.feed_info;
     let schema_version = if opts.compact { COMPACT_SCHEMA_VERSION } else { SCHEMA_VERSION };
+    if !feed.estimated.is_empty() {
+        // Part of data_version: the same trips may go from estimated to official.
+        w.put("estimated.json", &feed.estimated)?;
+    }
     let data_version = w.data_version();
     let bundle = w.bundle(&data_version)?;
-    let meta = json!({
+    let mut meta = json!({
         "schema_version": schema_version,
         "data_version": data_version,
         "generated_at": crate::date::now_rfc3339(),
@@ -436,6 +440,9 @@ pub fn write(feed: &Feed, coverage: &Coverage, source: &Source, opts: &Options, 
             "shape_files": routes.shape_files,
         },
     });
+    if !feed.estimated.is_empty() {
+        meta["estimated"] = json!(feed.estimated);
+    }
     w.files.insert(BUNDLE_FILE.to_owned(), bundle);
     w.put("meta.json", &meta)?;
     let total = w.flush()?;

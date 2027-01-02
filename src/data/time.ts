@@ -41,6 +41,11 @@ export function formatMinutes(minutes: number): string {
 /** 5700 secondi → "1 h 35 min" */
 export const formatDuration = (seconds: number) => formatMinutes(Math.round(seconds / 60))
 
+/** Minuti interi che mancano a un istante */
+export const minutesUntil = (ms: number, now: number) => Math.max(0, Math.floor((ms - now) / 60_000))
+
+export const changesText = (changes: number) => (changes === 0 ? 'Senza cambi' : changes === 1 ? '1 cambio' : `${changes} cambi`)
+
 /** Istante → "HH:MM" (ora locale) */
 export function formatClock(ms: number): string {
   return formatTime(secondsOfDay(new Date(ms)))

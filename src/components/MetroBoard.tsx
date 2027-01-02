@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { metroLines } from '../data/networks'
 import type { Departure } from '../data/queries'
 import { formatTime } from '../data/time'
 import { tripUrl } from '../links'
-import { RouteBadge } from './RouteBadge'
+import { MetroSign } from './MetroSign'
 
 const FIRST_TIMES = 8
 
@@ -23,16 +24,12 @@ export function MetroBoard({ departures }: { departures: Departure[] }) {
 
 function Direction({ headsign, departures }: { headsign: string; departures: Departure[] }) {
   const [all, setAll] = useState(false)
-  const routes = new Map(departures.map((d) => [d.route?.id, d.route]))
+  const lines = [...new Set(departures.flatMap((d) => d.route?.short_name ?? []))].sort()
   const shown = all ? departures : departures.slice(0, FIRST_TIMES)
   return (
     <section className="card metro-direction">
       <h4>
-        <span className="metro-lines">
-          {[...routes].map(([id, route]) => (
-            <RouteBadge key={id} route={route} />
-          ))}
-        </span>
+        <MetroSign lines={metroLines(lines)} />
         Verso {headsign}
       </h4>
       <ul>

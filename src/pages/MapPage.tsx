@@ -10,7 +10,7 @@ import { openedIcon } from '../components/map/markers'
 import { StopPopup } from '../components/map/StopPopup'
 import { StopsLayer } from '../components/map/StopsLayer'
 import { latLng, saved } from '../components/map/view'
-import { NetworkFilter } from '../components/NetworkFilter'
+import { MapFilter } from '../components/MapFilter'
 import { RenameDialog } from '../components/RenameDialog'
 import { useFavoriteStopIds } from '../data/favorites'
 import { mapStops } from '../data/queries'
@@ -68,15 +68,15 @@ export default function MapPage() {
         {/* Prima di FocusStop: devono già ascoltare la mappa quando si sposta sulla fermata */}
         <SaveView />
         <ZoomButtons />
-        {others && <StopsLayer stops={others} onOpen={open} />}
+        {others && <StopsLayer stops={others} openId={openId} onOpen={open} />}
         {favorites && <FavoritesLayer stops={favorites} focused={focused} onOpen={open} />}
         {/* La fermata aperta ha già il suo anello */}
         {focused && <FocusStop stop={focused} ring={opened !== focused || isFavorite(focused)} onOpen={open} />}
-        {opened && !isFavorite(opened) && <Marker position={latLng(opened)} icon={openedIcon} interactive={false} keyboard={false} />}
+        {opened && !isFavorite(opened) && !opened.metro && <Marker position={latLng(opened)} icon={openedIcon(stopNetwork(opened))} interactive={false} keyboard={false} />}
         {opened && <StopPopup key={opened.id} stop={opened} onClose={() => close(opened)} onRename={() => setRenaming(opened)} />}
         <UserPosition />
       </MapContainer>
-      {available && <NetworkFilter value={network} onChange={choose} className="map-filter" />}
+      {available && <MapFilter value={network} onChange={choose} />}
       {renaming && <RenameDialog stop={renaming} onClose={() => setRenaming(undefined)} />}
     </div>
   )

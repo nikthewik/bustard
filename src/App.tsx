@@ -47,8 +47,7 @@ export default function App() {
             <Route path="*" element={<p className="empty">Pagina non trovata.</p>} />
           </Routes>
         </main>
-        {/* Come in iOS: toccando la tab già aperta si torna in cima */}
-        <TabBar onReselect={() => void main.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
+        <TabBar />
         <UpdatePrompt />
       </div>
     </IconContext.Provider>

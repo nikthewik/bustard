@@ -156,7 +156,7 @@ fn run(cli: Cli) -> Result<bool> {
 
     let rome = cli.network == Network::Rome;
     if rome {
-        rome::adapt(&mut feed, limits.today);
+        rome::adapt(&mut feed, limits.today)?;
         coverage = validate::coverage(&feed);
     }
 

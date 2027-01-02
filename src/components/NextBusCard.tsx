@@ -1,10 +1,11 @@
-import { IoMapOutline, IoTimeOutline, IoWalk } from 'react-icons/io5'
+import { IoCheckmarkCircleOutline, IoMapOutline, IoTimeOutline, IoWalk } from 'react-icons/io5'
 import { MdOutlineAltRoute } from 'react-icons/md'
 import { Link } from 'react-router-dom'
-import { routeNetwork } from '../data/networks'
+import { useEstimates } from '../data/estimates'
+import { routeClass, routeNetwork } from '../data/networks'
 import { motorwayInfo, stopLabel, type Nicknames } from '../data/names'
 import type { NextTrip } from '../data/nearby'
-import { formatClock, formatDistance, formatMinutes } from '../data/time'
+import { formatClock, formatDistance, formatDuration, formatMinutes, minutesUntil } from '../data/time'
 import type { Stop } from '../data/types'
 import { mapUrl, stopUrl, tripUrl } from '../links'
 import { MotorwayBadge } from './MotorwayBadge'
@@ -12,8 +13,6 @@ import { RouteBadge } from './RouteBadge'
 
 /** Oltre questa distanza, in metri, non ha senso dire quando incamminarsi */
 const MAX_WALK = 1500
-
-const minutesUntil = (ms: number, now: number) => Math.max(0, Math.floor((ms - now) / 60_000))
 
 function walkAdvice(next: NextTrip, now: number): string | undefined {
   if (next.walk === undefined || next.distance === undefined) return undefined
@@ -30,7 +29,7 @@ function whereToBoard({ relation, distance }: NextTrip): string {
   return ''
 }
 
-/** Il cartello blu della Home: quando parte il bus, da dove e quando incamminarsi */
+/** Il cartello della Home, con un velo del colore della rete: un solo mezzo, quando parte, da dove e quando incamminarsi */
 export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: number; nicknames: Nicknames }) {
   const { trip, route, stop, origin, destination, alight } = next
   const minutes = minutesUntil(next.departure, now)
@@ -39,6 +38,7 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
   /** Le corse di Roma non hanno un numero da mostrare */
   const hasNumber = !!route && routeNetwork(route) === 'cotral'
   const tomorrow = new Date(next.departure).getDate() !== new Date(now).getDate()
+  const estimated = useEstimates()(route, next.departure)
   const startsHere = origin?.id === stop.id && next.originTime === next.departure
   const end = (at: Stop, time: number, note?: string) => (
     <li>
@@ -51,7 +51,7 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
   )
 
   return (
-    <article className="next-bus">
+    <article className={`next-bus ${routeClass(route)}`}>
       <Link
         to={tripUrl(route?.id ?? '', trip.id, stop.id, alight?.id)}
         className="next-bus-main"
@@ -82,12 +82,24 @@ export function NextBusCard({ next, now, nicknames }: { next: NextTrip; now: num
         </ol>
       </Link>
 
-      {(advice || motorway || hasNumber) && (
+      {(advice || motorway || hasNumber || estimated || alight) && (
         <ul className="facts">
           {advice && (
             <li>
               <IoWalk />
               {advice}
+            </li>
+          )}
+          {alight && (
+            <li>
+              <IoCheckmarkCircleOutline />
+              Diretto, {formatDuration(Math.round((next.alightTime! - next.departure) / 1000))}
+            </li>
+          )}
+          {estimated && (
+            <li>
+              <IoTimeOutline />
+              Orario della metro stimato
             </li>
           )}
           {motorway && (

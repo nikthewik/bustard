@@ -1,4 +1,4 @@
-import { NETWORK_NAMES, ROME_PREFIX, stopNetwork } from './networks'
+import { metroLines, NETWORK_NAMES, ROME_PREFIX, stopNetwork } from './networks'
 import type { Route, Stop, Trip } from './types'
 
 const PARTICLES = new Set('di da de del dei della delle dello degli in la le lo il al alla sul e'.split(' '))
@@ -69,7 +69,7 @@ export function cityName(raw: string): string {
 
 /** I nomi Cotral sono come "ARTENA | Campo Sportivo # 1021" */
 function parseStopName(stop: Stop): StopName {
-  if (stop.metro) return { title: stop.name, network: `Metro ${stop.metro.join(', ')}` }
+  if (stop.metro) return { title: stop.name, network: `Metro ${metroLines(stop.metro).join(', ')}` }
   if (stopNetwork(stop) === 'atac') return { title: keepTogether(cityName(stop.name)), network: NETWORK_NAMES.atac, code: stop.code ?? undefined }
   const match = /^(.*?)\s*#\s*(\S+)\s*$/.exec(stop.name)
   const [place, ...rest] = (match?.[1] ?? stop.name).split('|').map((s) => s.trim())

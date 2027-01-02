@@ -21,3 +21,15 @@ const METRO = 1
 export const isTram = (route: Route) => route.type === TRAM
 
 export const routeNetwork = (route: Route): Network => (!isRome(route.id) ? 'cotral' : route.type === METRO ? 'metro' : 'atac')
+
+/** Classe CSS con il colore di una linea della metro: "B1" ha quello della B */
+export const lineClass = (line: string) => `metro-${line[0].toLowerCase()}`
+
+/** Classe CSS con il colore di una linea: la rete, o la linea della metro */
+export function routeClass(route?: Route): string {
+  const network = route ? routeNetwork(route) : 'cotral'
+  return network === 'metro' ? lineClass(route!.short_name ?? '?') : network
+}
+
+/** Linee da mostrare per una stazione: dove passa la B, la B1 è un doppione */
+export const metroLines = (lines: string[]) => (lines.includes('B') ? lines.filter((l) => l !== 'B1') : lines)

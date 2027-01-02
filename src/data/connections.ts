@@ -19,6 +19,13 @@ export interface Connection {
   legs: Leg[]
 }
 
+/** Una corsa diretta si preferisce anche se arriva poco dopo, in secondi */
+const DIRECT_MARGIN = 5 * 60
+
+/** Toglie i percorsi inutili, perché una corsa diretta parte dopo e arriva prima, o quasi */
+export const worthwhile = (connections: Connection[], direct: { departure: number; arrival: number }[]) =>
+  connections.filter((c) => !direct.some((j) => j.departure >= c.departure && j.arrival <= c.arrival + DIRECT_MARGIN))
+
 /** Le fermate del gruppo e quelle a pochi passi, con i secondi a piedi */
 function reachableOnFoot(group: Stop[], all: Stop[]): Map<string, number> {
   const walks = new Map(group.map((s) => [s.id, 0]))

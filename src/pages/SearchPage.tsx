@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { IoClose, IoSwapVertical, IoTimeOutline } from 'react-icons/io5'
 import { ConnectionRow } from '../components/ConnectionRow'
+import { EstimateNote } from '../components/EstimateNote'
 import { FavoriteButton } from '../components/FavoriteButton'
 import { DateField, Field } from '../components/Field'
 import { IconButton } from '../components/IconButton'
@@ -11,8 +12,9 @@ import { PageHead } from '../components/PageHead'
 import { StopPicker } from '../components/StopPicker'
 import { TripRow } from '../components/TripRow'
 import { TwoLines } from '../components/TwoLines'
-import { connectionsBetween } from '../data/connections'
+import { connectionsBetween, worthwhile } from '../data/connections'
 import { db } from '../data/db'
+import { useEstimates } from '../data/estimates'
 import { useNicknames } from '../data/favorites'
 import { journeyId } from '../data/journeyId'
 import { stopLabel } from '../data/names'
@@ -22,9 +24,6 @@ import { formatDuration, formatTime, fromInputDate, secondsOfDay, toInputDate } 
 import type { Stop } from '../data/types'
 import { usePosition } from '../hooks/usePosition'
 import { useUrlParams } from '../hooks/useUrlParams'
-
-/** Una corsa diretta si preferisce anche se arriva poco dopo, in secondi */
-const DIRECT_MARGIN = 5 * 60
 
 const currentTime = () => formatTime(secondsOfDay())
 
@@ -42,6 +41,7 @@ export default function SearchPage() {
   const recent = useRecentSearches()
   const nicknames = useNicknames()
   const location = usePosition()
+  const isEstimated = useEstimates()
 
   useEffect(() => {
     let active = true
@@ -93,10 +93,9 @@ export default function SearchPage() {
     },
     [searchKey],
   )
-  // Inutili se una corsa diretta parte dopo e arriva prima, o quasi
-  const connections = (found?.key === searchKey ? found.connections : undefined)?.filter(
-    (c) => !results?.some((j) => j.departure >= c.departure && j.arrival <= c.arrival + DIRECT_MARGIN),
-  )
+  const connections = found?.key === searchKey ? worthwhile(found.connections, results ?? []) : undefined
+  const shownRoutes = [...(results ?? []).map((j) => j.route), ...(connections ?? []).flatMap((c) => c.legs.map((l) => l.route))]
+  const estimated = shownRoutes.some((route) => isEstimated(route, fromInputDate(date)))
 
   return (
     <section className="page">
@@ -180,6 +179,7 @@ export default function SearchPage() {
           {connections?.length === 0 && " Non ho trovato nemmeno percorsi con cambio: prova un'altra data o una fermata vicina."}
         </p>
       )}
+      {estimated && <EstimateNote />}
       <LongList items={results ?? []} step={12}>
         {(j) => (
           <TripRow

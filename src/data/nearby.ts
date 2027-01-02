@@ -42,10 +42,10 @@ const MAX_LATER = 5
 /** Card riservate a tratte e fermate preferite */
 const MAX_SAVED_CARDS = 3
 /** Con la posizione, fino a quanti metri cerchiamo i preferiti */
-const FAVORITE_RADIUS = 5000
+export const FAVORITE_RADIUS = 5000
 /** Le card sono corse che partono entro un'ora; una tratta salvata interessa anche un po' più tardi */
 const SOON = 3600_000
-const JOURNEY_WINDOW = 3 * 3600_000
+export const JOURNEY_WINDOW = 3 * 3600_000
 
 const HORIZON = 24 * 3600_000
 /** Prima le fermate raggiungibili a piedi, poi cerchiamo più lontano */
@@ -53,7 +53,7 @@ const RADII = [1500, 5000, 30_000]
 /** Per ogni rete */
 const MAX_STOPS = 25
 /** Le strade allungano la linea d'aria di circa il 30%; passo di 1,25 m/s */
-const WALK_SECONDS_PER_METER = 1.3 / 1.25
+export const WALK_SECONDS_PER_METER = 1.3 / 1.25
 
 /** Tratta preferita, con le fermate in cui può finire */
 interface Journey {

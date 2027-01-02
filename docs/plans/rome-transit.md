@@ -1,6 +1,6 @@
 # Plan: ATAC buses, trams and Rome metro
 
-Status: timetables and trips with changes are built on `feature/atac-metro`. Real time is set aside.
+Status: timetables, trips with changes, estimated metro times and the interface for the three networks are built on `feature/atac-metro`. Real time is set aside.
 
 ## What was decided
 
@@ -8,6 +8,10 @@ Status: timetables and trips with changes are built on `feature/atac-metro`. Rea
 - **Two independent datasets.** Rome lives in `roma/` on the `data` branch, Cotral stays in the root. Installed apps keep working and one feed failing doesn't block the other.
 - **No choice of networks to download.** The Rome bundle is 1.75 MB, so everything is saved and a filter chooses what to show.
 - **Changes across networks** are part of the project: up to three vehicles, with the metro in the middle.
+
+- **Estimated metro times** when the feed stops before the buses do, with a notice in the app. See `pipeline/README.md`.
+- **Signs.** Blue and round for Cotral, burgundy and round for ATAC (trams have their own icon), the red M with the letter of the line, in squares, for the metro. Home cards for one vehicle have a light veil of the network color at the top; those with changes are neutral glass and the line changes color at each vehicle.
+- **Changes on Home only for saved journeys**, the only case in which the destination is known.
 
 ## Measured on the feeds of 27 December 2026
 
@@ -22,9 +26,10 @@ On a computer, importing Rome takes 1.4 s, a search with changes about 0.1 s and
 
 ## Before merging into `main`
 
-1. Try it on a real iPhone: import time, space used, speed of the search with changes.
-2. Merge into `main`: the push publishes `roma/` and deploys the app. Until `roma/` exists, the app works with Cotral only and hides the filter.
-3. Refresh the README screenshots.
+1. Test the download of the Rome feed from a GitHub runner: after a few close requests the site answers with a CAPTCHA page. Keep to one download a day. The workflow also runs on pull requests that touch `pipeline/**`, so opening one is the test.
+2. Try it on a real iPhone: import time, space used, speed of the search with changes.
+3. Merge into `main`: the push publishes `roma/` and deploys the app. Until `roma/` exists, the app works with Cotral only and hides the filter.
+4. Refresh the README screenshots.
 
 ## Known limits
 
